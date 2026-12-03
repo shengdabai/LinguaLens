@@ -1,5 +1,7 @@
 # LinguaLens iOS 迁移设计文档
 
+> **历史设计，不是当前操作指南。** 下文保留当时的方案与目标。实际实现已使用 Capacitor Preferences 保存 iOS 设置与学习记录，并未实现 Keychain。以 [README](../README.md#ios-development-entry) 和 [Storage 实现](../src/services/storage.ts) 为准。设备、签名和上架情况不能从设计文档推断。
+
 **日期**：2026-05-08
 **目标**：把现有 React 18 + Vite + TypeScript Web 应用打包成可在 iPhone（iOS 16+）上运行、并能提交 App Store 的原生 iOS App。
 **用户决策已锁定**：
