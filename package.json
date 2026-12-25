@@ -20,33 +20,33 @@
     "deploy": "bash scripts/deploy.sh"
   },
   "dependencies": {
-    "@capacitor/app": "^6.0.3",
-    "@capacitor/camera": "^6.1.3",
-    "@capacitor/core": "^6.2.1",
-    "@capacitor/haptics": "^6.0.3",
-    "@capacitor/ios": "^6.2.1",
-    "@capacitor/preferences": "^6.0.4",
-    "@capacitor/status-bar": "^6.0.3",
-    "@google/genai": "^0.7.0",
-    "lucide-react": "^0.441.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/camera": "^9.0.1",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/preferences": "^9.0.3",
+    "@capacitor/status-bar": "^9.0.3",
+    "@google/genai": "^3.12.0",
+    "lucide-react": "^1.95.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "overrides": {
     "glob": "^14.0.9",
     "tar": "^8.1.9"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.2.1",
-    "@types/react": "^18.3.5",
-    "@types/react-dom": "^18.3.0",
-    "@vitejs/plugin-react": "^6.1.1",
-    "autoprefixer": "^10.4.20",
-    "jsdom": "^29.1.1",
+    "@capacitor/cli": "^9.2.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "autoprefixer": "^10.7.1",
+    "jsdom": "^31.3.0",
     "postcss": "^8.4.47",
-    "tailwindcss": "^3.4.11",
-    "typescript": "^5.5.3",
-    "vite": "^8.3.0",
-    "vitest": "^4.1.12"
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
   }
 }
