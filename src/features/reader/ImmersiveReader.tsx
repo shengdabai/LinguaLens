@@ -22,6 +22,7 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({ onNeedApiKey }
   const [loading, setLoading] = useState(false);
   const [showPanel, setShowPanel] = useState(false);
   const [noApiKey, setNoApiKey] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   if (noApiKey) {
     return <ApiGate onGoToSettings={onNeedApiKey ?? (() => {})} featureName="Immersive Reader" />;
@@ -34,6 +35,7 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({ onNeedApiKey }
     setSelectedSentence(sentence);
     setWordAnalysis(null);
     setGrammarAnalysis(null);
+    setAnalysisError(null);
     setLoading(true);
     setShowPanel(true);
 
@@ -44,7 +46,7 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({ onNeedApiKey }
       if (e instanceof Error && e.message === 'NO_API_KEY') {
         setNoApiKey(true);
       } else {
-        console.error(e);
+        setAnalysisError(e instanceof Error ? e.message : 'Word analysis failed. Please try again.');
       }
     } finally {
       setLoading(false);
@@ -54,6 +56,7 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({ onNeedApiKey }
   const handleGrammarAnalysis = async () => {
     if (!selectedSentence) return;
     setLoading(true);
+    setAnalysisError(null);
     try {
       const result = await analyzeSentenceGrammar(selectedSentence);
       setGrammarAnalysis(result);
@@ -61,7 +64,7 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({ onNeedApiKey }
       if (e instanceof Error && e.message === 'NO_API_KEY') {
         setNoApiKey(true);
       } else {
-        console.error(e);
+        setAnalysisError(e instanceof Error ? e.message : 'Grammar analysis failed. Please try again.');
       }
     } finally {
       setLoading(false);
@@ -152,10 +155,19 @@ export const ImmersiveReader: React.FC<ImmersiveReaderProps> = ({ onNeedApiKey }
             )}
 
             {loading && (
-              <div className="flex items-center gap-2 text-slate-500 text-sm">
+              <div className="flex items-center gap-2 text-slate-500 text-sm" aria-busy="true">
                 <Loader2 size={14} className="animate-spin" />
                 Analyzing...
               </div>
+            )}
+
+            {analysisError && !loading && (
+              <p
+                role="alert"
+                className="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl px-3 py-2"
+              >
+                {analysisError}
+              </p>
             )}
 
             {wordAnalysis && !loading && (

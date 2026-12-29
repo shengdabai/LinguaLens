@@ -5,7 +5,7 @@ import { MaterialCard } from './MaterialCard';
 import { AudioRecorder } from './AudioRecorder';
 import { ScoreCard } from './ScoreCard';
 import { ApiGate } from '../../components/ApiGate';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, RotateCcw } from 'lucide-react';
 
 interface FluencyCoachProps {
   onPracticeComplete?: () => void;
@@ -20,10 +20,11 @@ export const FluencyCoach: React.FC<FluencyCoachProps> = ({ onPracticeComplete, 
   const [loadingMaterial, setLoadingMaterial] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
   const [noApiKey, setNoApiKey] = useState(false);
+  const [materialError, setMaterialError] = useState<string | null>(null);
   const [evalError, setEvalError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!noApiKey) handleGenerateNew();
+    if (!noApiKey) void handleGenerateNew();
   }, []);
 
   if (noApiKey) {
@@ -33,6 +34,7 @@ export const FluencyCoach: React.FC<FluencyCoachProps> = ({ onPracticeComplete, 
   const handleGenerateNew = async () => {
     setLoadingMaterial(true);
     setFeedback(null);
+    setMaterialError(null);
     try {
       const data = await generatePracticeMaterial(level, topic);
       setMaterial(data);
@@ -40,7 +42,9 @@ export const FluencyCoach: React.FC<FluencyCoachProps> = ({ onPracticeComplete, 
       if (err instanceof Error && err.message === 'NO_API_KEY') {
         setNoApiKey(true);
       } else {
-        console.error(err);
+        setMaterialError(
+          err instanceof Error ? err.message : 'Could not generate practice material. Please try again.',
+        );
       }
     } finally {
       setLoadingMaterial(false);
@@ -59,8 +63,7 @@ export const FluencyCoach: React.FC<FluencyCoachProps> = ({ onPracticeComplete, 
       if (err instanceof Error && err.message === 'NO_API_KEY') {
         setNoApiKey(true);
       } else {
-        console.error(err);
-        setEvalError('Evaluation failed. Please try again.');
+        setEvalError(err instanceof Error ? err.message : 'Evaluation failed. Please try again.');
       }
     } finally {
       setEvaluating(false);
@@ -111,6 +114,23 @@ export const FluencyCoach: React.FC<FluencyCoachProps> = ({ onPracticeComplete, 
         </button>
       </div>
 
+      {/* Material Error */}
+      {materialError && (
+        <div
+          role="alert"
+          className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl px-4 py-3 flex items-center justify-between gap-3"
+        >
+          <span>{materialError}</span>
+          <button
+            type="button"
+            onClick={() => void handleGenerateNew()}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 shrink-0"
+          >
+            <RotateCcw size={12} /> Retry
+          </button>
+        </div>
+      )}
+
       {/* Material */}
       {material && <MaterialCard material={material} isLoading={loadingMaterial} />}
 
@@ -119,7 +139,10 @@ export const FluencyCoach: React.FC<FluencyCoachProps> = ({ onPracticeComplete, 
         <>
           <AudioRecorder onRecordingComplete={handleEvaluation} isEvaluating={evaluating} />
           {evalError && (
-            <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl px-4 py-2.5">
+            <div
+              role="alert"
+              className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl px-4 py-2.5"
+            >
               {evalError}
             </div>
           )}

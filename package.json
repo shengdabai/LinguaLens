@@ -13,11 +13,10 @@
     "ios:open": "npx cap open ios",
     "ios:run": "npx cap run ios",
     "test": "vitest run && node --test tests/*.test.mjs",
+    "test:worker": "node --test worker/test/worker.test.mjs",
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:watch": "vitest",
-    "monitor": "node scripts/monitoring.js",
-    "deploy": "bash scripts/deploy.sh"
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@capacitor/app": "^6.0.3",

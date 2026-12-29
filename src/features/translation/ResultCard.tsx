@@ -12,16 +12,25 @@ interface ResultCardProps {
 
 export const ResultCard: React.FC<ResultCardProps> = React.memo(({ result, audioData, audioLoading, onAddVocab }) => {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
   const handlePlay = () => {
     if (audioData) playPCMAudio(audioData);
   };
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(`${result.chinese}\n${result.pinyin}`);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    setCopyError(null);
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard permission denied');
+      }
+      await navigator.clipboard.writeText(`${result.chinese}\n${result.pinyin}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopyError('Clipboard permission denied. Select and copy the Chinese text manually.');
+    }
   };
 
   return (
@@ -86,6 +95,14 @@ export const ResultCard: React.FC<ResultCardProps> = React.memo(({ result, audio
       </div>
 
       {/* Chinese & Pinyin */}
+      {copyError && (
+        <p
+          role="alert"
+          className="mx-6 mt-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-200"
+        >
+          {copyError}
+        </p>
+      )}
       <div className="px-6 py-6 space-y-4">
         {result.chineseDirect ? (
           <>

@@ -16,8 +16,13 @@ test('failed native persistence never publishes a false cached value', async () 
  await expect(Storage.set('fixture','new')).rejects.toThrow('fixture failure');expect(Storage.getSync('fixture')).toBe('old');
  native.fail=false;await Storage.set('fixture','retry');expect(Storage.getSync('fixture')).toBe('retry');
 });
-test('concurrent partial settings updates preserve both edits after persistence', async () => {
+test('concurrent partial settings updates preserve both edits while keeping API keys out of disk storage', async () => {
  const {SettingsStore}=await import('../store/settingsStore');
+ const {SETTINGS_KEY}=await import('../config/constants');
  await Promise.all([SettingsStore.update({modelOpenAI:'fixture-model'}),SettingsStore.update({apiKeyOpenAI:'fixture-key'})]);
- expect(SettingsStore.load().modelOpenAI).toBe('fixture-model');expect(SettingsStore.load().apiKeyOpenAI).toBe('fixture-key');expect(native.max).toBe(1);
+ expect(SettingsStore.load().modelOpenAI).toBe('fixture-model');
+ expect(SettingsStore.load().apiKeyOpenAI).toBe('fixture-key');
+ expect(native.values.get(SETTINGS_KEY)).toContain('fixture-model');
+ expect(native.values.get(SETTINGS_KEY)).not.toContain('fixture-key');
+ expect(native.max).toBe(1);
 });

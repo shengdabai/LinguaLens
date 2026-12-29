@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
 import App from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
 import { Storage } from './services/storage';
 import { SETTINGS_KEY, STORAGE_KEY, TRANSLATION_HISTORY_KEY } from './config/constants';
@@ -27,7 +28,9 @@ async function bootstrap() {
 
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      <App />
+      <ErrorBoundary fallbackTitle="LinguaLens encountered an unexpected error">
+        <App />
+      </ErrorBoundary>
     </React.StrictMode>,
   );
 }

@@ -1,17 +1,16 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LinguaLens 定价方案 — See Chinese clearly. Speak it naturally.</title>
-    <meta name="description" content="LinguaLens 目前提供免费的自带 API Key 模式，全部工具可用；Pro 与 Enterprise 方案尚未开售。">
-    <!-- No canonical until LinguaLens has its own public domain (lingualens.zturnsgo.com does not exist; lingualens.app is another product). -->
+    <title>LinguaLens Pricing &amp; Coaching — See Chinese clearly. Speak it naturally.</title>
+    <meta name="description" content="Start free with LinguaLens Core Practice ($0), upgrade with the pure-digital LinguaLens Study Pack ($19 via Waffo), or book Z-Turns 1v1 Business Chinese ($119), Corporate Briefing ($490), and School Trial-Loss Audit ($79).">
 
     <!-- Open Graph -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://zturnsgo.com/apps#lingualens">
-    <meta property="og:title" content="LinguaLens 定价方案 — 13个AI中文学习工具">
-    <meta property="og:description" content="自带 API Key 即可免费使用全部工具；付费方案尚未开售。">
+    <meta property="og:title" content="LinguaLens Pricing &amp; Coaching — Z Turns Go">
+    <meta property="og:description" content="Free Core Practice ($0), LinguaLens Study Pack ($19 digital pack), and Z-Turns 1v1 &amp; Corporate Mandarin Coaching ($79–$490).">
 
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -20,150 +19,311 @@
             background: #0a0a0a;
             color: #e5e5e5;
             line-height: 1.6;
+            overflow-x: hidden;
         }
-        .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+        a:focus-visible, button:focus-visible {
+            outline: 2px solid #f59e0b;
+            outline-offset: 2px;
+        }
+        .container { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
 
-        nav { padding: 20px 0; border-bottom: 1px solid #1a1a1a; }
-        nav .container { display: flex; justify-content: space-between; align-items: center; }
-        .logo { font-size: 1.25rem; font-weight: 700; color: #fff; }
+        nav { padding: 18px 0; border-bottom: 1px solid #1f1f1f; }
+        nav .container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+        .logo { font-size: 1.25rem; font-weight: 700; color: #fff; text-decoration: none; }
         .logo span { color: #f59e0b; }
-        .nav-links { display: flex; gap: 24px; }
-        .nav-links a { color: #a3a3a3; text-decoration: none; font-size: 0.9rem; }
+        .nav-links { display: flex; flex-wrap: wrap; gap: 16px; }
+        .nav-links a {
+            color: #b5b5b5;
+            text-decoration: none;
+            font-size: 0.9rem;
+            padding: 6px 4px;
+            transition: color 0.2s ease;
+        }
         .nav-links a:hover { color: #fff; }
 
-        .hero { padding: 80px 0 40px; text-align: center; }
+        .hero { padding: 56px 0 28px; text-align: center; }
+        .hero-kicker {
+            display: inline-block;
+            padding: 4px 14px;
+            border-radius: 999px;
+            background: rgba(245, 158, 11, 0.14);
+            color: #fbbf24;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
         .hero h1 {
-            font-size: 2.5rem; font-weight: 800; margin-bottom: 16px;
+            font-size: 2.35rem;
+            font-weight: 800;
+            line-height: 1.35;
+            margin-bottom: 14px;
             background: linear-gradient(135deg, #f59e0b, #ef4444);
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
             background-clip: text;
         }
-        .hero p { color: #a3a3a3; font-size: 1.1rem; max-width: 500px; margin: 0 auto; }
+        .hero p {
+            color: #a3a3a3;
+            font-size: 1.05rem;
+            max-width: 640px;
+            margin: 0 auto;
+            line-height: 1.65;
+        }
 
         .pricing-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
             gap: 24px;
-            padding: 60px 0 100px;
+            padding: 44px 0 56px;
         }
         .pricing-card {
-            background: #111;
-            border: 1px solid #222;
+            background: #121212;
+            border: 1px solid #262626;
             border-radius: 16px;
-            padding: 36px;
+            padding: 32px 28px;
             position: relative;
-            transition: border-color 0.2s;
+            display: flex;
+            flex-direction: column;
+            transition: border-color 0.2s ease, transform 0.2s ease;
         }
         .pricing-card:hover { border-color: #f59e0b; }
         .pricing-card.featured {
             border-color: #ef4444;
-            box-shadow: 0 0 60px rgba(239, 68, 68, 0.15);
+            box-shadow: 0 0 56px rgba(239, 68, 68, 0.14);
         }
         .badge {
             position: absolute;
-            top: -12px; left: 50%; transform: translateX(-50%);
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
             background: #ef4444;
             color: #fff;
-            padding: 4px 16px;
+            padding: 4px 14px;
             border-radius: 20px;
-            font-size: 0.8rem;
+            font-size: 0.78rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .tier-channel {
+            font-size: 0.78rem;
+            color: #fbbf24;
             font-weight: 600;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
         }
-        .pricing-card h3 { font-size: 1.3rem; margin-bottom: 8px; color: #fff; }
+        .pricing-card h2 { font-size: 1.3rem; margin-bottom: 6px; color: #fff; line-height: 1.4; }
+        .tier-summary { color: #a3a3a3; font-size: 0.92rem; line-height: 1.55; }
         .pricing-card .price {
-            font-size: 3rem; font-weight: 800; color: #fff; margin: 20px 0;
+            font-size: 2.6rem;
+            font-weight: 800;
+            color: #fff;
+            margin: 18px 0 6px;
+            line-height: 1.35;
         }
-        .pricing-card .price span { font-size: 1rem; font-weight: 400; color: #a3a3a3; }
-        .pricing-card ul { list-style: none; margin: 24px 0; }
-        .pricing-card li { padding: 10px 0; color: #a3a3a3; font-size: 0.95rem; border-bottom: 1px solid #1a1a1a; }
+        .pricing-card .price span { font-size: 0.95rem; font-weight: 400; color: #a3a3a3; }
+        .pricing-card ul { list-style: none; margin: 18px 0 26px; flex: 1; }
+        .pricing-card li {
+            padding: 9px 0;
+            color: #c7c7c7;
+            font-size: 0.93rem;
+            border-bottom: 1px solid #1e1e1e;
+            line-height: 1.55;
+        }
         .pricing-card li:last-child { border-bottom: none; }
         .pricing-card li::before { content: '✓ '; color: #34d399; font-weight: 700; }
 
         .btn {
-            display: block; text-align: center; padding: 14px;
-            border-radius: 10px; font-size: 1rem; font-weight: 600;
-            text-decoration: none; transition: all 0.2s;
+            display: block;
+            text-align: center;
+            padding: 13px 16px;
+            min-height: 44px;
+            border-radius: 10px;
+            font-size: 0.98rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
         }
         .btn-primary { background: #ef4444; color: #fff; }
         .btn-primary:hover { background: #dc2626; transform: translateY(-2px); }
-        .btn-secondary { background: #1a1a1a; color: #e5e5e5; border: 1px solid #333; }
-        .btn-secondary:hover { border-color: #f59e0b; }
+        .btn-secondary { background: #1c1c1c; color: #f5f5f5; border: 1px solid #383838; }
+        .btn-secondary:hover { border-color: #f59e0b; color: #fff; }
 
-        footer { padding: 40px 0; border-top: 1px solid #1a1a1a; text-align: center; color: #6b7280; font-size: 0.85rem; }
+        .coaching-breakdown {
+            background: #121212;
+            border: 1px solid #242424;
+            border-radius: 16px;
+            padding: 28px;
+            margin-bottom: 56px;
+        }
+        .coaching-breakdown h2 {
+            font-size: 1.25rem;
+            color: #fff;
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+        .coaching-breakdown p {
+            color: #a3a3a3;
+            font-size: 0.95rem;
+            margin-bottom: 18px;
+        }
+        .service-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+            gap: 16px;
+        }
+        .service-item {
+            background: #181818;
+            border: 1px solid #2a2a2a;
+            border-radius: 12px;
+            padding: 18px;
+        }
+        .service-item h3 { font-size: 1rem; color: #fff; margin-bottom: 4px; line-height: 1.4; }
+        .service-price { font-size: 1.35rem; font-weight: 800; color: #fbbf24; margin-bottom: 6px; }
+        .service-item p { font-size: 0.88rem; color: #b5b5b5; margin-bottom: 0; }
+
+        footer {
+            padding: 36px 0 48px;
+            border-top: 1px solid #1f1f1f;
+            text-align: center;
+            color: #8a8a8a;
+            font-size: 0.88rem;
+        }
         footer a { color: #f59e0b; text-decoration: none; }
+        footer a:hover { text-decoration: underline; }
 
         @media (max-width: 640px) {
-            .hero h1 { font-size: 1.75rem; }
-            .pricing-grid { grid-template-columns: 1fr; }
+            .hero { padding: 40px 0 20px; }
+            .hero h1 { font-size: 1.7rem; }
+            .pricing-card { padding: 24px 20px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
         }
     </style>
 </head>
 <body>
-    <nav>
+    <nav aria-label="Primary navigation">
         <div class="container">
-            <div class="logo">Lingua<span>Lens</span></div>
+            <a href="./" class="logo">Lingua<span>Lens</span></a>
             <div class="nav-links">
-                <a href="https://zturnsgo.com/apps#lingualens">介绍</a>
-                <a href="https://github.com/shengdabai/lingualens">GitHub</a>
+                <a href="./">Open App</a>
+                <a href="https://zturnsgo.com/apps#lingualens" target="_blank" rel="noopener noreferrer">Overview</a>
+                <a href="https://zturnsgo.com/?utm_source=lingualens" target="_blank" rel="noopener noreferrer">Z Turns Go</a>
+                <a href="mailto:tony@zturnsgo.com">Contact</a>
             </div>
         </div>
     </nav>
 
-    <section class="hero">
-        <div class="container">
-            <h1>选择你的学习方案</h1>
-            <p>自带 API Key 即可使用全部工具。无需自备 Key 的付费方案尚未开售。</p>
-        </div>
-    </section>
+    <main>
+        <section class="hero">
+            <div class="container">
+                <span class="hero-kicker">Transparent USD Pricing · Zero Lock-In</span>
+                <h1>Choose Your Mandarin Learning Path</h1>
+                <p>Practice free every day with LinguaLens Core, accelerate with our pure-digital Study Pack, or work directly with Z Turns Go for executive 1v1 and corporate Mandarin coaching.</p>
+            </div>
+        </section>
 
-    <div class="container">
-        <div class="pricing-grid">
-            <div class="pricing-card">
-                <h3>Free</h3>
-                <div class="price">¥0</div>
-                <ul>
-                    <li>全部中文学习工具</li>
-                    <li>自带 API Key (BYOK)</li>
-                    <li>LinguaLens 不设每日次数限制（AI 服务商自己的限额和费用照常适用）</li>
-                </ul>
-                <a href="https://zturnsgo.com/apps#lingualens" class="btn btn-secondary">了解 LinguaLens</a>
+        <section class="container" aria-label="Pricing tiers">
+            <div class="pricing-grid">
+                <article class="pricing-card">
+                    <span class="tier-channel">Self-Paced App</span>
+                    <h2>Free Core Practice</h2>
+                    <p class="tier-summary">All 13 interactive Mandarin learning modules with server-moderated AI safety.</p>
+                    <div class="price">$0 <span>USD · forever</span></div>
+                    <ul>
+                        <li>Snap, Moderated Live Tutor, Roleplay, Fluency Coach &amp; Translation Bridge</li>
+                        <li>Immersive Reader, OmniReader, Shadowing, Script Drafting &amp; SRS Review</li>
+                        <li>Session-only BYOK (Gemini or OpenAI) routed through LinguaLens&apos;s moderated server proxy</li>
+                        <li>Offline SRS flashcards, daily quests &amp; local progress tracking</li>
+                    </ul>
+                    <a href="./" class="btn btn-secondary">Launch Free App</a>
+                </article>
+
+                <article class="pricing-card featured">
+                    <div class="badge">Best Value · Digital Pack</div>
+                    <span class="tier-channel">Pure-Digital via Waffo</span>
+                    <h2>LinguaLens Study Pack</h2>
+                    <p class="tier-summary">Ready-to-use Mandarin decks, tone drills, and structured self-study templates.</p>
+                    <div class="price">$19 <span>USD · one-time</span></div>
+                    <ul>
+                        <li>Curated HSK 1–6 SRS flashcard decks with Pinyin &amp; natural example sentences</li>
+                        <li>High-frequency Mandarin tone-pair and shadowing drill sheets</li>
+                        <li>Real-world cafe, travel, clinic, and workplace conversation scripts</li>
+                        <li>Instant pure-digital checkout &amp; delivery via Waffo</li>
+                    </ul>
+                    <a
+                        href="https://zturnsgo.com/pricing?pack=lingualens-study-pack&amp;utm_source=lingualens"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="btn btn-primary"
+                    >
+                        Get Study Pack ($19)
+                    </a>
+                </article>
+
+                <article class="pricing-card">
+                    <span class="tier-channel">Human Coaching · Wise / Stripe</span>
+                    <h2>Z-Turns 1v1 &amp; Corporate</h2>
+                    <p class="tier-summary">Live human Mandarin coaching, executive briefings, and school audits by Z Turns Go.</p>
+                    <div class="price">$79–$490 <span>USD</span></div>
+                    <ul>
+                        <li>$119 · 1v1 Business Chinese Coaching with personalized speaking feedback</li>
+                        <li>$490 · Corporate Mandarin &amp; Cross-Cultural Team Briefing</li>
+                        <li>$79 · School Trial-Loss Audit for Mandarin learning programs</li>
+                        <li>Direct human service invoiced via Wise / Stripe (not Waffo)</li>
+                    </ul>
+                    <a
+                        href="https://zturnsgo.com/?utm_source=lingualens"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="btn btn-secondary"
+                    >
+                        Book via Z Turns Go
+                    </a>
+                </article>
             </div>
 
-            <div class="pricing-card featured">
-                <div class="badge">最受欢迎</div>
-                <h3>Pro</h3>
-                <div class="price">未开售</div>
-                <ul>
-                    <li>全部 13 个 AI 工具</li>
-                    <li>官方 AI 代理（无需自备 Key）</li>
-                    <li>iOS App 完整功能</li>
-                    <li>发音评估 + 实时对话</li>
-                    <li>沉浸阅读 + 语法分析</li>
-                    <li>优先技术支持</li>
-                </ul>
-                <span class="btn btn-primary" aria-disabled="true" style="opacity:.6;cursor:not-allowed">即将开放</span>
-            </div>
-
-            <div class="pricing-card">
-                <h3>Enterprise</h3>
-                <div class="price">定制</div>
-                <ul>
-                    <li>包含所有 Pro 功能</li>
-                    <li>教师后台管理</li>
-                    <li>Site License（多学生授权）</li>
-                    <li>学习进度追踪报表</li>
-                    <li>API 接入</li>
-                    <li>专属客户成功经理</li>
-                </ul>
-                <span class="btn btn-secondary" aria-disabled="true" style="opacity:.6;cursor:not-allowed">即将开放</span>
-            </div>
-        </div>
-    </div>
+            <section class="coaching-breakdown" aria-label="Human coaching and KDP guides">
+                <h2>Z-Turns Human Coaching &amp; KDP Study Guides</h2>
+                <p>Need live human instruction, institutional auditing, or print/Kindle KDP study companions? Reach out directly at <a href="mailto:tony@zturnsgo.com" style="color:#fbbf24;">tony@zturnsgo.com</a>.</p>
+                <div class="service-list">
+                    <div class="service-item">
+                        <h3>1v1 Business Chinese</h3>
+                        <div class="service-price">$119 USD</div>
+                        <p>Live human coaching tailored to presentations, stakeholder calls, and negotiation phrasing.</p>
+                    </div>
+                    <div class="service-item">
+                        <h3>Corporate Briefing</h3>
+                        <div class="service-price">$490 USD</div>
+                        <p>Team workshop covering practical workplace Mandarin, etiquette, and communication frameworks.</p>
+                    </div>
+                    <div class="service-item">
+                        <h3>School Trial-Loss Audit</h3>
+                        <div class="service-price">$79 USD</div>
+                        <p>Diagnostic review of Mandarin trial classes and learner onboarding conversion bottlenecks.</p>
+                    </div>
+                </div>
+            </section>
+        </section>
+    </main>
 
     <footer>
         <div class="container">
-            <p>Built with ❤️ by <a href="https://zturnsgo.com">Z Turns Go</a></p>
-            <p style="margin-top:8px">MIT License · <a href="https://github.com/shengdabai/lingualens">GitHub</a></p>
+            <p>Built by <a href="https://zturnsgo.com/?utm_source=lingualens" target="_blank" rel="noopener noreferrer">Z Turns Go</a> · Questions &amp; KDP Guides: <a href="mailto:tony@zturnsgo.com">tony@zturnsgo.com</a></p>
+            <p style="margin-top:8px">All AI requests pass server-side fail-closed safety moderation · <a href="./">Return to LinguaLens</a></p>
         </div>
     </footer>
 </body>
