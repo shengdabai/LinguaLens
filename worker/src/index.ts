@@ -52,21 +52,59 @@ const ALLOWED_VOICES = new Set(['Zephyr', 'Kore', 'Fenrir', 'Puck']);
 
 const FORBIDDEN_ENDPOINT_KEYS = new Set([
   'baseurl',
-  'base_url',
   'endpoint',
   'customendpoint',
-  'custom_endpoint',
   'providerurl',
-  'provider_url',
   'apibase',
-  'api_base',
   'targeturl',
-  'target_url',
   'upstreamurl',
-  'upstream_url',
   'proxyurl',
-  'proxy_url',
+  'customurl',
+  'apiurl',
+  'openaibaseurl',
+  'geminibaseurl',
+  'llmendpoint',
+  'llmurl',
+  'modelurl',
+  'hosturl',
+  'serverurl',
+  'gatewayurl',
+  'endpointurl',
+  'originurl',
+  'apiendpoint',
+  'openaiendpoint',
+  'geminiendpoint',
+  'providerendpoint',
+  'baseendpoint',
+  'overrideurl',
+  'customhost',
+  'apihost',
+  'basehost',
 ]);
+
+const FORBIDDEN_ENDPOINT_KEY_RE =
+  /(?:baseurl|endpoint|apiurl|customurl|providerurl|proxyurl|upstreamurl|targeturl|llmurl|apibase|apihost|customhost|gatewayurl|modelurl|serverurl)$/;
+
+const MAX_PAYLOAD_DEPTH = 8;
+const MAX_PAYLOAD_NODES = 2000;
+const ALLOWED_SCHEMA_KEYS = new Set([
+  'type',
+  'properties',
+  'items',
+  'required',
+  'description',
+  'enum',
+  'nullable',
+  'format',
+  'minItems',
+  'maxItems',
+]);
+const ALLOWED_SCHEMA_TYPES = new Set(['OBJECT', 'ARRAY', 'STRING', 'NUMBER', 'INTEGER', 'BOOLEAN']);
+
+function isForbiddenEndpointKey(rawKey: string): boolean {
+  const normalized = rawKey.toLowerCase().replace(/[\s_-]+/g, '');
+  return FORBIDDEN_ENDPOINT_KEYS.has(normalized) || FORBIDDEN_ENDPOINT_KEY_RE.test(normalized);
+}
 
 const DEFAULT_DEV_ORIGINS = [
   'http://localhost:3000',
@@ -137,23 +175,112 @@ function jsonResponse(
   });
 }
 
-function findForbiddenEndpointKey(value: unknown, depth = 0): string | null {
-  if (depth > 8 || value === null || typeof value !== 'object') return null;
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const hit = findForbiddenEndpointKey(item, depth + 1);
-      if (hit) return hit;
+type PayloadInspectionResult =
+  | { ok: true }
+  | { ok: false; code: 'CUSTOM_ENDPOINT_FORBIDDEN'; key: string }
+  | { ok: false; code: 'PAYLOAD_DEPTH_EXCEEDED' }
+  | { ok: false; code: 'PAYLOAD_TOO_COMPLEX' };
+
+function inspectPayloadFailClosed(root: unknown): PayloadInspectionResult {
+  const stack: Array<{ value: unknown; depth: number }> = [{ value: root, depth: 0 }];
+  let visited = 0;
+
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    visited++;
+    if (visited > MAX_PAYLOAD_NODES) {
+      return { ok: false, code: 'PAYLOAD_TOO_COMPLEX' };
     }
-    return null;
-  }
-  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    if (FORBIDDEN_ENDPOINT_KEYS.has(k.toLowerCase())) {
-      return k;
+
+    const { value, depth } = current;
+    if (value === null || typeof value !== 'object') continue;
+
+    if (depth > MAX_PAYLOAD_DEPTH) {
+      return { ok: false, code: 'PAYLOAD_DEPTH_EXCEEDED' };
     }
-    const nested = findForbiddenEndpointKey(v, depth + 1);
-    if (nested) return nested;
+
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item !== null && typeof item === 'object') {
+          stack.push({ value: item, depth: depth + 1 });
+        }
+      }
+      continue;
+    }
+
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (isForbiddenEndpointKey(k)) {
+        return { ok: false, code: 'CUSTOM_ENDPOINT_FORBIDDEN', key: k };
+      }
+      if (v !== null && typeof v === 'object') {
+        stack.push({ value: v, depth: depth + 1 });
+      }
+    }
   }
-  return null;
+
+  return { ok: true };
+}
+
+function validateGeminiSchema(raw: unknown): { ok: true; serialized: string } | { ok: false; reason: string } {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, reason: 'geminiSchema must be a JSON object.' };
+  }
+
+  const stack: Array<{ node: Record<string, unknown>; depth: number }> = [
+    { node: raw as Record<string, unknown>, depth: 0 },
+  ];
+  let nodes = 0;
+
+  while (stack.length > 0) {
+    const { node, depth } = stack.pop()!;
+    nodes++;
+    if (nodes > 120) {
+      return { ok: false, reason: 'geminiSchema exceeds maximum node count.' };
+    }
+    if (depth > 6) {
+      return { ok: false, reason: 'geminiSchema exceeds maximum nesting depth.' };
+    }
+
+    for (const key of Object.keys(node)) {
+      if (!ALLOWED_SCHEMA_KEYS.has(key)) {
+        return { ok: false, reason: `Unsupported geminiSchema property "${key}".` };
+      }
+    }
+
+    if (node.type !== undefined) {
+      if (typeof node.type !== 'string' || !ALLOWED_SCHEMA_TYPES.has(node.type)) {
+        return { ok: false, reason: 'Invalid geminiSchema type.' };
+      }
+    }
+
+    if (node.properties !== undefined) {
+      if (!node.properties || typeof node.properties !== 'object' || Array.isArray(node.properties)) {
+        return { ok: false, reason: 'geminiSchema.properties must be an object.' };
+      }
+      for (const child of Object.values(node.properties as Record<string, unknown>)) {
+        if (!child || typeof child !== 'object' || Array.isArray(child)) {
+          return { ok: false, reason: 'Each geminiSchema property definition must be an object.' };
+        }
+        stack.push({ node: child as Record<string, unknown>, depth: depth + 1 });
+      }
+    }
+
+    if (node.items !== undefined) {
+      if (!node.items || typeof node.items !== 'object' || Array.isArray(node.items)) {
+        return { ok: false, reason: 'geminiSchema.items must be an object.' };
+      }
+      stack.push({ node: node.items as Record<string, unknown>, depth: depth + 1 });
+    }
+
+    if (node.required !== undefined) {
+      if (!Array.isArray(node.required) || !node.required.every((r) => typeof r === 'string')) {
+        return { ok: false, reason: 'geminiSchema.required must be an array of strings.' };
+      }
+    }
+  }
+
+  const serialized = JSON.stringify(raw);
+  return { ok: true, serialized };
 }
 
 function resolveProvider(raw: unknown): Provider | null {
@@ -329,15 +456,38 @@ async function parseValidatedJson(
     };
   }
 
-  const forbiddenKey = findForbiddenEndpointKey(parsed);
-  if (forbiddenKey) {
+  const inspection = inspectPayloadFailClosed(parsed);
+  if (!inspection.ok) {
+    if (inspection.code === 'CUSTOM_ENDPOINT_FORBIDDEN') {
+      return {
+        ok: false,
+        response: jsonResponse(
+          {
+            error: `Custom endpoint override field "${inspection.key}" is forbidden.`,
+            code: 'CUSTOM_ENDPOINT_FORBIDDEN',
+          },
+          422,
+          corsOrigin,
+        ),
+      };
+    }
+    if (inspection.code === 'PAYLOAD_DEPTH_EXCEEDED') {
+      return {
+        ok: false,
+        response: jsonResponse(
+          {
+            error: `Request JSON exceeds maximum allowed nesting depth (${MAX_PAYLOAD_DEPTH}).`,
+            code: 'PAYLOAD_DEPTH_EXCEEDED',
+          },
+          422,
+          corsOrigin,
+        ),
+      };
+    }
     return {
       ok: false,
       response: jsonResponse(
-        {
-          error: `Custom endpoint override field "${forbiddenKey}" is forbidden.`,
-          code: 'CUSTOM_ENDPOINT_FORBIDDEN',
-        },
+        { error: 'Request JSON exceeds maximum allowed structural complexity.', code: 'PAYLOAD_TOO_COMPLEX' },
         422,
         corsOrigin,
       ),
@@ -382,7 +532,7 @@ export async function handleRequest(
         corsOrigin,
       );
     }
-    if (FORBIDDEN_ENDPOINT_KEYS.has(low)) {
+    if (isForbiddenEndpointKey(param)) {
       return jsonResponse(
         { error: `Custom endpoint query parameter "${param}" is forbidden.`, code: 'CUSTOM_ENDPOINT_FORBIDDEN' },
         422,
@@ -436,14 +586,26 @@ export async function handleRequest(
     const userInputLabel = typeof body.userInputLabel === 'string' ? body.userInputLabel : undefined;
     const jsonMode = Boolean(body.jsonMode);
     const temperature = typeof body.temperature === 'number' ? body.temperature : undefined;
-    const geminiSchema =
-      body.geminiSchema && typeof body.geminiSchema === 'object'
-        ? (body.geminiSchema as Record<string, unknown>)
-        : undefined;
+    let geminiSchema: Record<string, unknown> | undefined;
+    let geminiSchemaText = '';
+    if (body.geminiSchema !== undefined && body.geminiSchema !== null) {
+      const schemaCheck = validateGeminiSchema(body.geminiSchema);
+      if (!schemaCheck.ok) {
+        return jsonResponse({ error: schemaCheck.reason, code: 'INVALID_SCHEMA' }, 422, corsOrigin);
+      }
+      geminiSchema = body.geminiSchema as Record<string, unknown>;
+      geminiSchemaText = schemaCheck.serialized;
+    }
     const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64 : undefined;
     const imageMimeType = typeof body.imageMimeType === 'string' ? body.imageMimeType : 'image/jpeg';
 
-    const combinedText = [systemPrompt ?? '', prompt, userInput ?? ''].join('\n');
+    const combinedText = [
+      systemPrompt ?? '',
+      prompt,
+      userInputLabel ?? '',
+      userInput ?? '',
+      geminiSchemaText,
+    ].join('\n');
     if (byteLength(combinedText) > MAX_TEXT_BYTES) {
       return jsonResponse(
         { error: 'Text payload exceeds the 16KB limit.', code: 'PAYLOAD_TOO_LARGE' },

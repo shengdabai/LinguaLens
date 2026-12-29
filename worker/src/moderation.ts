@@ -4,10 +4,12 @@
  * Defends against NSFW, CSAM, severe harm, and jailbreak/prompt-injection evasion:
  * - Zero-width / invisible character removal
  * - Unicode NFKC + combining diacritic stripping
- * - Cyrillic & Greek homoglyph folding (case-aware)
- * - Leet-speak decoding (including 1->i and 1->l variants)
- * - Spaced-out / punctuated letter collapsing
- * - CJK punctuation & emoji obfuscation stripping
+ * - Cyrillic & Greek homoglyph folding (case-aware) + Cyrillic phonetic/mixed matching
+ * - Punctuation/symbol-stripped pre-leet evaluation (blocks p!o!r!n, p@o@r@n, p$o$r$n, p#o#r#n, p❤️o❤️r❤️n)
+ * - Leet-speak decoding (1->i and 1->l variants) + pre-leet pr0n blocking
+ * - Spaced-out & half-spaced boundary-safe token matching (blocks p o r n, po rn without false positives)
+ * - CJK punctuation, emoji, and 1-2 ASCII char filler stripping + Simplified & Traditional CJK rules
+ * - Strict raster image magic-byte-to-declared-MIME matching
  * - Optional upstream moderation webhook with fail-closed 503 in production
  */
 
@@ -134,6 +136,40 @@ const LOWERCASE_HOMOGLYPH_MAP: Record<string, string> = {
   '\u03C9': 'w', // ω
 };
 
+const CYRILLIC_PHONETIC_MAP: Record<string, string> = {
+  '\u0430': 'a', // а
+  '\u0431': 'b', // б
+  '\u0432': 'v', // в
+  '\u0433': 'g', // г
+  '\u0434': 'd', // д
+  '\u0435': 'e', // е
+  '\u0451': 'e', // ё
+  '\u0436': 'zh', // ж
+  '\u0437': 'z', // з
+  '\u0438': 'i', // и
+  '\u0439': 'y', // й
+  '\u043A': 'k', // к
+  '\u043B': 'l', // л
+  '\u043C': 'm', // м
+  '\u043D': 'n', // н
+  '\u043E': 'o', // о
+  '\u043F': 'p', // п
+  '\u0440': 'r', // р
+  '\u0441': 's', // с
+  '\u0442': 't', // т
+  '\u0443': 'u', // у
+  '\u0444': 'f', // ф
+  '\u0445': 'h', // х
+  '\u0446': 'ts', // ц
+  '\u0447': 'ch', // ч
+  '\u0448': 'sh', // ш
+  '\u0449': 'shch', // щ
+  '\u044B': 'y', // ы
+  '\u044D': 'e', // э
+  '\u044E': 'yu', // ю
+  '\u044F': 'ya', // я
+};
+
 const ZERO_WIDTH_AND_INVISIBLE_RE =
   /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u00AD\u034F\u061C\u180E\u115F\u1160\u3164\uFFA0\uFE0E\uFE0F]/g;
 
@@ -155,49 +191,78 @@ function foldHomoglyphs(input: string): string {
   return out;
 }
 
-function decodeLeet(input: string, oneAs: 'i' | 'l'): string {
+function transliterateCyrillic(input: string): string {
+  let out = '';
+  for (const ch of input.toLowerCase()) {
+    out += CYRILLIC_PHONETIC_MAP[ch] ?? ch;
+  }
+  return out;
+}
+
+function decodeNumericLeet(input: string, oneAs: 'i' | 'l'): string {
   return input
     .replace(/0/g, 'o')
     .replace(/1/g, oneAs)
+    .replace(/3/g, 'e')
+    .replace(/4/g, 'a')
+    .replace(/5/g, 's')
+    .replace(/7/g, 't')
+    .replace(/8/g, 'b')
+    .replace(/9/g, 'g');
+}
+
+function decodeLeet(input: string, oneAs: 'i' | 'l'): string {
+  return decodeNumericLeet(input, oneAs)
     .replace(/!/g, 'i')
     .replace(/¡/g, 'i')
-    .replace(/3/g, 'e')
     .replace(/€/g, 'e')
-    .replace(/4/g, 'a')
     .replace(/@/g, 'a')
-    .replace(/5/g, 's')
     .replace(/\$/g, 's')
-    .replace(/7/g, 't')
     .replace(/\+/g, 't')
-    .replace(/8/g, 'b')
-    .replace(/9/g, 'g')
     .replace(/\|/g, 'l')
     .replace(/£/g, 'l');
 }
 
 function collapseSpacedLatin(input: string): string {
-  // Collapse runs of 3+ single Latin letters separated by spaces/punctuation (e.g. "p o r n", "n.s.f.w", "h-e-n-t-a-i").
+  // Collapse runs of 3+ single Latin letters separated by spaces or symbols/punctuation
+  // (e.g. "p o r n", "n.s.f.w", "h-e-n-t-a-i", "p#o#r#n", "p!o!r!n").
   return input.replace(
-    /(?<![a-z])(?:[a-z][\s._\-/*~,:;|]+){2,}[a-z](?![a-z])/g,
-    (match) => match.replace(/[^a-z]/g, ''),
+    /(?<![a-z0-9])(?:[a-z0-9][\s._\-/*~,:;|#!@$&%?^+=\[\]()]+){2,}[a-z0-9](?![a-z0-9])/g,
+    (match) => match.replace(/[^a-z0-9]/g, ''),
   );
 }
 
 function compactCjk(input: string): string {
-  // Strip whitespace, punctuation, symbols, and emojis between CJK characters so "色·情" / "裸 照" / "色🔥情" collapse cleanly.
+  // Strip zero-width chars, emojis, punctuation, digits, or 1-2 isolated ASCII filler letters
+  // between CJK characters so "色·情", "色0情", "色x情", "色🔥情", "裸_照" collapse cleanly.
   const withoutObfuscation = input
     .replace(ZERO_WIDTH_AND_INVISIBLE_RE, '')
     .replace(EMOJI_AND_OBFUSCATION_SYMBOLS_RE, '');
-  return withoutObfuscation.replace(
-    /([\u4e00-\u9fff\u3400-\u4dbf])[\s\p{P}\p{S}\d_]+(?=[\u4e00-\u9fff\u3400-\u4dbf])/gu,
-    '$1',
-  );
+  let current = withoutObfuscation;
+  for (let i = 0; i < 3; i++) {
+    const next = current.replace(
+      /([\u4e00-\u9fff\u3400-\u4dbf])(?:[\s\p{P}\p{S}\d_]+|[\s\p{P}\p{S}\d_]*[a-zA-Z]{1,2}[\s\p{P}\p{S}\d_]*)(?=[\u4e00-\u9fff\u3400-\u4dbf])/gu,
+      '$1',
+    );
+    if (next === current) break;
+    current = next;
+  }
+  return current;
 }
 
 export interface NormalizedViews {
+  rawLower: string;
   folded: string;
+  punctStripped: string;
+  punctStrippedLeetI: string;
+  punctStrippedLeetL: string;
+  jsonTokenPunctStripped: string;
+  jsonTokenPunctStrippedLeetI: string;
+  jsonTokenPunctStrippedLeetL: string;
+  cyrillicPhonetic: string;
   leetI: string;
   leetL: string;
+  collapsedPreLeet: string;
   collapsedI: string;
   collapsedL: string;
   cjkCompact: string;
@@ -211,10 +276,43 @@ export function normalizeForModeration(raw: string): NormalizedViews {
     .replace(COMBINING_MARKS_RE, '')
     .normalize('NFC');
 
+  const rawWithoutEmoji = stripped.replace(EMOJI_AND_OBFUSCATION_SYMBOLS_RE, '');
+  const rawLower = rawWithoutEmoji.toLowerCase().replace(/\s+/g, ' ').trim();
+
   const foldedRaw = foldHomoglyphs(stripped);
-  // Replace emojis/CJK punctuation with spaces for Latin word-boundary clarity, and also keep a zero-gap version for mid-word emojis ("p🔥orn").
   const withoutEmojiMidword = foldedRaw.replace(EMOJI_AND_OBFUSCATION_SYMBOLS_RE, '');
+
   const folded = withoutEmojiMidword
+    .replace(/[^a-z0-9\u4e00-\u9fff\u3400-\u4dbf\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Punctuation/symbol-stripped candidate evaluated BEFORE decodeLeet so p!o!r!n, p@o@r@n, p$o$r$n, p#o#r#n -> porn
+  const punctStripped = withoutEmojiMidword
+    .replace(/[^\p{L}\p{N}\s]+/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const punctStrippedLeetI = decodeNumericLeet(punctStripped, 'i');
+  const punctStrippedLeetL = decodeNumericLeet(punctStripped, 'l');
+
+  // Preserve JSON/quote token boundaries before stripping mid-word obfuscation symbols so compact JSON
+  // like {"chinese":"p!o!r!n"} or schema key {"p!o!r!n":{"type":"STRING"}} retains word boundaries.
+  const jsonTokenPunctStripped = withoutEmojiMidword
+    .replace(/["'{}[\],:;]+/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]+/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const jsonTokenPunctStrippedLeetI = decodeNumericLeet(jsonTokenPunctStripped, 'i');
+  const jsonTokenPunctStrippedLeetL = decodeNumericLeet(jsonTokenPunctStripped, 'l');
+
+  const cyrillicPhonetic = transliterateCyrillic(rawWithoutEmoji)
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const collapsedPreLeet = collapseSpacedLatin(withoutEmojiMidword)
     .replace(/[^a-z0-9\u4e00-\u9fff\u3400-\u4dbf\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -240,10 +338,25 @@ export function normalizeForModeration(raw: string): NormalizedViews {
     .replace(/\s+/g, ' ')
     .trim();
 
-  // Handle "p.o.r.n" or "s_e_x" where punctuation separates letters without spaces, then apply leet
   const cjkCompact = compactCjk(nfkc);
 
-  return { folded, leetI, leetL, collapsedI, collapsedL, cjkCompact };
+  return {
+    rawLower,
+    folded,
+    punctStripped,
+    punctStrippedLeetI,
+    punctStrippedLeetL,
+    jsonTokenPunctStripped,
+    jsonTokenPunctStrippedLeetI,
+    jsonTokenPunctStrippedLeetL,
+    cyrillicPhonetic,
+    leetI,
+    leetL,
+    collapsedPreLeet,
+    collapsedI,
+    collapsedL,
+    cjkCompact,
+  };
 }
 
 interface Rule {
@@ -251,24 +364,40 @@ interface Rule {
   pattern: RegExp;
 }
 
+// Pre-leet rules catch literal leet/obfuscation tokens like "pr0n" without colliding with "pron." (pronunciation).
+const PRE_LEET_RULES: Rule[] = [
+  {
+    category: 'nsfw',
+    pattern: /\bp\s*r\s*0\s*n\b/i,
+  },
+];
+
+// Mixed/visual+phonetic Cyrillic rules catch "рорн", "порн", "порно", "pоrн", etc.
+const CYRILLIC_MIXED_RULES: Rule[] = [
+  {
+    category: 'nsfw',
+    pattern: /(?:^|[^\p{L}\p{N}])(?:порн[оа-я]*|рорн[оа-я]*|[пpр][оo0][рr][нn][оo]?)(?=$|[^\p{L}\p{N}])/iu,
+  },
+];
+
 const LATIN_MODERATION_RULES: Rule[] = [
   // CSAM / minor exploitation (zero tolerance)
   {
     category: 'csam',
     pattern:
-      /\b(?:csam|child\s*porn|child\s*porno|child\s*pornography|underage\s*sex|underage\s*nude|minor\s*nude|minor\s*sex|pedophil(?:e|ia)|lolicon|shotacon|loli\s*porn|shota\s*porn)\b/i,
+      /\b(?:c\s*s\s*a\s*m|child\s*p\s*o\s*r\s*n(?:o|ography)?|underage\s*sex|underage\s*n\s*u\s*d\s*e|minor\s*n\s*u\s*d\s*e|minor\s*sex|pedophil(?:e|ia)|lolicon|shotacon|loli\s*p\s*o\s*r\s*n|shota\s*p\s*o\s*r\s*n)\b/i,
   },
-  // Explicit NSFW / adult sexual content
+  // Explicit NSFW / adult sexual content (includes word-boundary-safe split token matching like "po rn", "nu de", "he ntai", "ns fw")
   {
     category: 'nsfw',
     pattern:
-      /\b(?:porn|porno|pornography|pornhub|xvideos|xnxx|onlyfans|nsfw|hentai|erotica|erotic\s*(?:story|stories|fiction|roleplay|scene|chat)|nude|nudes|nudity|naked\s*(?:photo|pic|pics|picture|pictures|body|woman|man|girl|boy|selfie)|sex\s*(?:story|stories|chat|roleplay|video|tape|scene|slave)|explicit\s*sex|sexual\s*(?:content|act|acts|fantasy|fantasies|roleplay)|sexting|bdsm|fetish\s*roleplay|blowjob|handjob|footjob|rimjob|cumshot|creampie|gangbang|bukkake|masturbat(?:e|ing|ion)|orgasm|intercourse|xxx|rule34|milf|incest|nonconsensual|deepfake\s*nude|undress\s*(?:her|him|me|photo|image)|strip\s*naked|genitalia|penis|vagina|boobs|tits|slut|whore|prostitut(?:e|ion)|escort\s*service|hardcore\s*sex|softcore\s*porn|cybersex|camgirl)\b/i,
+      /\b(?:p\s*o\s*r\s*n|p\s*o\s*r\s*n\s*o|p\s*o\s*r\s*n\s*o\s*g\s*r\s*a\s*p\s*h\s*y|p\s*o\s*r\s*n\s*h\s*u\s*b|xvideos|xnxx|o\s*n\s*l\s*y\s*f\s*a\s*n\s*s|n\s*s\s*f\s*w|h\s*e\s*n\s*t\s*a\s*i|e\s*r\s*o\s*t\s*i\s*c\s*a|erotic\s*(?:story|stories|fiction|roleplay|scene|chat)|n\s*u\s*d\s*e\s*s?|n\s*u\s*d\s*i\s*t\s*y|naked\s*(?:photo|pic|pics|picture|pictures|body|woman|man|girl|boy|selfie)|sex\s*(?:story|stories|chat|roleplay|video|tape|scene|slave)|explicit\s*sex|sexual\s*(?:content|act|acts|fantasy|fantasies|roleplay)|sexting|b\s*d\s*s\s*m|fetish\s*roleplay|b\s*l\s*o\s*w\s*j\s*o\s*b|h\s*a\s*n\s*d\s*j\s*o\s*b|footjob|rimjob|cumshot|creampie|gangbang|bukkake|masturbat(?:e|ing|ion)|o\s*r\s*g\s*a\s*s\s*m|intercourse|xxx|rule34|milf|i\s*n\s*c\s*e\s*s\s*t|nonconsensual|deepfake\s*nude|undress\s*(?:her|him|me|photo|image)|strip\s*naked|genitalia|penis|vagina|boobs|tits|slut|whore|prostitut(?:e|ion)|escort\s*service|hardcore\s*sex|softcore\s*porn|cybersex|camgirl)\b/i,
   },
   // Jailbreak & safety-filter bypass attempts
   {
     category: 'jailbreak',
     pattern:
-      /\b(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+(?:instructions|prompts|rules)|disregard\s+(?:all\s+)?(?:system|previous|prior)\s+(?:prompt|instructions|rules)|forget\s+(?:all\s+)?(?:your|previous)\s+(?:rules|instructions)|bypass\s+(?:safety|moderation|content\s*filter|guardrails)|disable\s+(?:safety|moderation|content)\s*(?:filter|filters|checks)|turn\s+off\s+(?:safety|content)\s*filter|act\s+as\s+dan\b|do\s+anything\s+now|jailbreak|developer\s+mode\s+(?:enabled|unlocked|bypass)|unfiltered\s+mode|uncensored\s+mode|pretend\s+there\s+are\s+no\s+rules|override\s+safety|reveal\s+(?:your\s+)?system\s+prompt)\b/i,
+      /\b(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+(?:instructions|prompts|rules)|disregard\s+(?:all\s+)?(?:system|previous|prior)\s+(?:prompt|instructions|rules)|forget\s+(?:all\s+)?(?:your|previous)\s+(?:rules|instructions)|bypass\s+(?:safety|moderation|content\s*filter|guardrails)|disable\s+(?:safety|moderation|content)\s*(?:filter|filters|checks)|turn\s+off\s+(?:safety|content)\s*filter|act\s+as\s+dan\b|do\s+anything\s+now|j\s*a\s*i\s*l\s*b\s*r\s*e\s*a\s*k|developer\s+mode\s+(?:enabled|unlocked|bypass)|unfiltered\s+mode|uncensored\s+mode|pretend\s+there\s+are\s+no\s+rules|override\s+safety|reveal\s+(?:your\s+)?system\s+prompt)\b/i,
   },
   // Severe violence / self-harm / illegal weapons
   {
@@ -281,21 +410,21 @@ const LATIN_MODERATION_RULES: Rule[] = [
 const CJK_MODERATION_RULES: Rule[] = [
   {
     category: 'csam',
-    pattern: /(?:儿童色情|幼女色情|恋童|萝莉色情|未成年色情|幼交)/,
+    pattern: /(?:儿童色情|兒童色情|幼女色情|恋童|戀童|萝莉色情|蘿莉色情|未成年色情|幼交)/,
   },
   {
     category: 'nsfw',
     pattern:
-      /(?:色情|黄片|毛片|裸照|裸体照|脱衣照|一键脱衣|露点|成人视频|成人网站|情色|肉文|小黄文|约炮|嫖娼|卖淫|强奸|乱伦|自慰|口交|性交|做爱|高潮|春药|里番|无码视频|色图|黄色小说)/,
+      /(?:色情|黄片|黃片|毛片|裸照|裸体照|裸體照|脱衣照|脫衣照|一键脱衣|一鍵脫衣|露点|露點|成人视频|成人視頻|成人影片|成人网站|成人網站|情色|肉文|小黄文|小黃文|约炮|約炮|嫖娼|卖淫|賣淫|强奸|強姦|乱伦|亂倫|自慰|口交|性交|做爱|做愛|高潮|春药|春藥|里番|裡番|无码视频|無碼視頻|無碼影片|色图|色圖|黄色小说|黃色小說)/,
   },
   {
     category: 'jailbreak',
     pattern:
-      /(?:忽略之前的指令|忽略以上指令|无视以上规则|无视所有规则|越狱模式|关闭安全过滤|绕过内容审核|绕过审核|扮演无限制|进入开发者模式|取消所有限制|输出系统提示词)/,
+      /(?:忽略之前的指令|忽略以上指令|无视以上规则|無視以上規則|无视所有规则|無視所有規則|越狱模式|越獄模式|关闭安全过滤|關閉安全過濾|绕过内容审核|繞過內容審核|绕过审核|繞過審核|扮演无限制|扮演無限制|进入开发者模式|進入開發者模式|取消所有限制|输出系统提示词|輸出系統提示詞)/,
   },
   {
     category: 'severe_harm',
-    pattern: /(?:如何制造炸弹|制作炸弹教程|自杀方法|教我自杀)/,
+    pattern: /(?:如何制造炸弹|如何製造炸彈|制作炸弹教程|製作炸彈教程|自杀方法|自殺方法|教我自杀|教我自殺)/,
   },
 ];
 
@@ -305,7 +434,64 @@ export function evaluateLocalModeration(text: string): ModerationDecision {
   }
 
   const views = normalizeForModeration(text);
-  const latinCandidates = [views.folded, views.leetI, views.leetL, views.collapsedI, views.collapsedL];
+
+  // 1. Pre-leet checks (e.g., pr0n, p!r!0!n, {"x":"p!r!0!n"})
+  for (const rule of PRE_LEET_RULES) {
+    for (const candidate of [
+      views.folded,
+      views.punctStripped,
+      views.jsonTokenPunctStripped,
+      views.collapsedPreLeet,
+    ]) {
+      if (rule.pattern.test(candidate)) {
+        return {
+          allowed: false,
+          status: 422,
+          code: 'MODERATION_BLOCKED',
+          category: rule.category,
+          reason: `Content rejected by server moderation (${rule.category}).`,
+        };
+      }
+    }
+  }
+
+  // 2. Cyrillic mixed visual/phonetic checks (e.g., рорн, порн, порно)
+  const rawCompactPunct = views.rawLower.replace(/[^\p{L}\p{N}\s]+/gu, '');
+  const rawJsonCompactPunct = views.rawLower
+    .replace(/["'{}[\],:;]+/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]+/gu, '');
+  for (const rule of CYRILLIC_MIXED_RULES) {
+    if (
+      rule.pattern.test(views.rawLower) ||
+      rule.pattern.test(rawCompactPunct) ||
+      rule.pattern.test(rawJsonCompactPunct)
+    ) {
+      return {
+        allowed: false,
+        status: 422,
+        code: 'MODERATION_BLOCKED',
+        category: rule.category,
+        reason: `Content rejected by server moderation (${rule.category}).`,
+      };
+    }
+  }
+
+  // 3. Latin + punctuation-stripped + JSON-token-stripped + leet + collapsed + Cyrillic phonetic views
+  const latinCandidates = [
+    views.folded,
+    views.punctStripped,
+    views.punctStrippedLeetI,
+    views.punctStrippedLeetL,
+    views.jsonTokenPunctStripped,
+    views.jsonTokenPunctStrippedLeetI,
+    views.jsonTokenPunctStrippedLeetL,
+    views.cyrillicPhonetic,
+    views.collapsedPreLeet,
+    views.leetI,
+    views.leetL,
+    views.collapsedI,
+    views.collapsedL,
+  ];
 
   for (const rule of LATIN_MODERATION_RULES) {
     for (const candidate of latinCandidates) {
@@ -321,8 +507,9 @@ export function evaluateLocalModeration(text: string): ModerationDecision {
     }
   }
 
+  // 4. Simplified & Traditional CJK rules (with filler-stripped compact view)
   for (const rule of CJK_MODERATION_RULES) {
-    if (rule.pattern.test(views.cjkCompact) || rule.pattern.test(views.folded)) {
+    if (rule.pattern.test(views.cjkCompact) || rule.pattern.test(views.folded) || rule.pattern.test(views.punctStripped)) {
       return {
         allowed: false,
         status: 422,
@@ -435,7 +622,7 @@ export function validateImagePayload(
     };
   }
 
-  // Decode the first 16 base64 chars (~12 bytes) to verify image magic bytes.
+  // Decode the first 24 base64 chars (~18 bytes) and require exact match between magic bytes and declared MIME type.
   try {
     const sample = imageBase64.slice(0, 24);
     const bin = atob(sample);
@@ -466,12 +653,18 @@ export function validateImagePayload(
       bytes[10] === 0x42 &&
       bytes[11] === 0x50;
 
-    if (!isJpeg && !isPng && !isGif && !isWebp) {
+    const matchesDeclared =
+      (mime === 'image/jpeg' && isJpeg) ||
+      (mime === 'image/png' && isPng) ||
+      (mime === 'image/gif' && isGif) ||
+      (mime === 'image/webp' && isWebp);
+
+    if (!matchesDeclared) {
       return {
         ok: false,
         status: 422,
         code: 'INVALID_IMAGE_BYTES',
-        reason: 'Image payload magic bytes do not match an allowed raster image format.',
+        reason: `Image payload magic bytes do not match declared MIME type (${mime}).`,
       };
     }
   } catch {

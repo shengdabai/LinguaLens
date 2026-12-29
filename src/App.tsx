@@ -221,8 +221,8 @@ export const App: React.FC = () => {
         />
 
         <main id="main-content" className="flex-1 min-w-0 md:ml-64 min-h-screen">
-          <OfflineBanner />
           <div className={`md:hidden ${activeTab === 'practice' || activeTab === 'learn' ? 'pt-14' : 'pt-0'}`} />
+          <OfflineBanner />
           <div className="pb-20 md:pb-0">
             <ErrorBoundary fallbackTitle="This learning module hit an unexpected error">
               <Suspense fallback={<LazyFallback />}>{renderContent()}</Suspense>

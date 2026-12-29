@@ -299,7 +299,11 @@ Respond with JSON: {"word": "...", "pinyin": "...", "definition": "...", "partOf
       required: ['word', 'definition', 'partOfSpeech', 'examples'],
     },
   });
-  return JSON.parse(text) as WordAnalysis;
+  try {
+    return JSON.parse(text) as WordAnalysis;
+  } catch {
+    throw new Error('Failed to parse word analysis response');
+  }
 }
 
 export async function analyzeSentenceGrammar(
@@ -329,7 +333,11 @@ Respond with JSON: {"sentence": "...", "structure": "...", "explanation": "...",
       required: ['sentence', 'structure', 'explanation', 'pattern'],
     },
   });
-  return JSON.parse(text) as GrammarAnalysis;
+  try {
+    return JSON.parse(text) as GrammarAnalysis;
+  } catch {
+    throw new Error('Failed to parse grammar analysis response');
+  }
 }
 
 // ===== SHADOWING =====
