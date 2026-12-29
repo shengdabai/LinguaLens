@@ -1,6 +1,6 @@
 import React from 'react';
 import { UserProfile } from '../../types';
-import { Award, Flame, Zap, TrendingUp, BookOpen } from 'lucide-react';
+import { Award, Flame, Zap, TrendingUp, BookOpen, ExternalLink } from 'lucide-react';
 import { localDateKey } from '../../utils/date';
 
 interface ProfilePageProps {
@@ -132,6 +132,44 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ profile }) => {
               </div>
             ));
           })()}
+        </div>
+      </div>
+
+      {/* Non-intrusive coaching & study resources card */}
+      <div className="bg-white dark:bg-[#1E1E1E] rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 p-5 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="font-bold text-slate-800 dark:text-slate-100 text-sm">
+              Ready for Live Feedback or Team Training?
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+              Z Turns Go offers 1v1 Business Chinese ($119), Corporate Briefings ($490), School Trial-Loss Audits ($79), and KDP Chinese guides.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href="https://zturnsgo.com/?utm_source=lingualens"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold hover:bg-slate-800 transition-colors"
+          >
+            Book Z-Turns Coaching <ExternalLink size={12} />
+          </a>
+          <a
+            href="https://zturnsgo.com/pricing?pack=lingualens-study-pack&utm_source=lingualens"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 text-xs font-semibold hover:bg-brand-100 transition-colors"
+          >
+            Study Pack ($19) <ExternalLink size={12} />
+          </a>
+          <a
+            href="mailto:tony@zturnsgo.com"
+            className="inline-flex items-center px-3.5 py-2 min-h-[40px] rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:border-brand-400 transition-colors"
+          >
+            KDP Guides &amp; Email
+          </a>
         </div>
       </div>
     </div>

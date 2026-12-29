@@ -1,7 +1,7 @@
 /**
  * The Learning Curve reads profile.dailyXp by date key. LearningStore.addXP writes
  * those keys as local dates, so the chart must read them as local dates too.
- * Fixed clock: 2026-10-23T17:30:00Z = 2026-10-24 01:30 in Asia/Shanghai.
+ * Fixed clock: 2026-10-23T17:30:00Z = 2026-10-24 01:30 in Asia/Singapore.
  */
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -11,7 +11,7 @@ import { LearningStore } from '../../store/learningStore';
 
 const originalTZ = process.env.TZ;
 beforeAll(() => {
-  process.env.TZ = 'Asia/Shanghai';
+  process.env.TZ = 'Asia/Singapore';
 });
 afterAll(() => {
   if (originalTZ === undefined) delete process.env.TZ;

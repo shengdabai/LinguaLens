@@ -142,23 +142,28 @@ export interface VocabCard {
 }
 
 // ===== AI Provider =====
-export type AIProvider = 'gemini' | 'openai' | 'anthropic';
+export type AIProvider = 'gemini' | 'openai';
 
 // ===== App Settings =====
 export interface AppSettings {
   // Provider selection for static AI features
   provider: AIProvider;
-  // Per-provider API keys
-  apiKey: string;          // Gemini (required for Live Tutor, TTS, pronunciation)
+  // Ephemeral session-only BYOK keys (never persisted to localStorage/Preferences)
+  apiKey: string;
   apiKeyOpenAI: string;
-  apiKeyAnthropic: string;
-  // Per-provider model selection
+  // Per-provider model selection (persisted)
   modelGemini: string;
   modelOpenAI: string;
-  modelAnthropic: string;
   // Legacy (kept for compatibility)
   modelStatic: string;
   subscriptionTier: 'free' | 'pro' | 'premium' | 'team';
+}
+
+export interface RoleplayTurnReply {
+  replyChinese: string;
+  replyPinyin: string;
+  replyEnglish: string;
+  coachTip: string;
 }
 
 // ===== Quest Judgment =====

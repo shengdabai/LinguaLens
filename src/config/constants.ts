@@ -2,16 +2,16 @@ import { AIProvider } from '../types';
 
 export const MODEL_STATIC = 'gemini-2.5-flash';
 export const MODEL_TTS = 'gemini-2.5-flash-preview-tts';
-export const MODEL_LIVE = 'gemini-2.5-flash-native-audio-preview-09-2025';
 export const APP_NAME = 'LinguaLens';
 export const STORAGE_KEY = 'lingualens_profile';
 export const TRANSLATION_HISTORY_KEY = 'lingualens_translation_history';
+export const TRANSLATION_DRAFT_KEY = 'lingualens_translation_draft';
+export const SCRIPT_DRAFT_KEY = 'lingualens_script_draft';
 export const SETTINGS_KEY = 'lingualens_settings';
 
 export const DEFAULT_MODELS: Record<AIProvider, string> = {
   gemini: 'gemini-2.5-flash',
   openai: 'gpt-4o-mini',
-  anthropic: 'claude-sonnet-4-6',
 };
 
 export const PROVIDER_MODELS = {
@@ -27,16 +27,10 @@ export const PROVIDER_MODELS = {
     { id: 'gpt-4o', label: 'GPT-4o', badge: 'Balanced', note: 'Multimodal' },
     { id: 'gpt-3.5-turbo', label: 'GPT-3.5 Turbo', badge: 'Budget', note: 'Very cheap' },
   ],
-  anthropic: [
-    { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6', badge: 'Best Value ⭐', note: 'Great for long text' },
-    { id: 'claude-opus-4-6', label: 'Claude Opus 4.6', badge: 'Most Capable', note: 'Highest intelligence' },
-    { id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5', badge: 'Budget', note: 'Ultra fast & cheap' },
-  ],
 } as const;
 
 export type StaticModelId = string;
 
-// Valid model name reference whitelist (update when adding new providers/models):
-// Gemini:    gemini-2.5-flash, gemini-2.5-pro, gemini-2.0-flash, gemini-1.5-flash
-// OpenAI:    gpt-4o-mini, gpt-4o, gpt-4.1, gpt-3.5-turbo  (note: gpt-4.1-mini is NOT a real model — use gpt-4o-mini)
-// Anthropic: claude-sonnet-4-6, claude-opus-4-6, claude-haiku-4-5-20251001
+// Valid model name reference whitelist (kept in sync with worker/src/index.ts):
+// Gemini: gemini-2.5-flash, gemini-2.5-pro, gemini-2.0-flash, gemini-1.5-flash
+// OpenAI: gpt-4o-mini, gpt-4o, gpt-4.1, gpt-3.5-turbo

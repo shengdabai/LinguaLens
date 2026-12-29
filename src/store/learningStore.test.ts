@@ -1,7 +1,7 @@
 /**
  * "Today" (daily XP bucket, last active date, SRS due dates) must be the user's
  * local calendar day, not the UTC day.
- * Fixed clock: 2026-10-23T17:30:00Z = 2026-10-24 01:30 in Asia/Shanghai.
+ * Fixed clock: 2026-10-23T17:30:00Z = 2026-10-24 01:30 in Asia/Singapore.
  * The suite pins process.env.TZ itself, so it gives the same result on any machine.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
@@ -12,7 +12,7 @@ import type { VocabCard } from '../types';
 
 const originalTZ = process.env.TZ;
 beforeAll(() => {
-  process.env.TZ = 'Asia/Shanghai';
+  process.env.TZ = 'Asia/Singapore';
 });
 afterAll(() => {
   if (originalTZ === undefined) delete process.env.TZ;
@@ -48,7 +48,7 @@ function card(overrides: Partial<VocabCard> = {}): VocabCard {
 }
 
 describe('LearningStore uses the local calendar day (clock 2026-10-24 01:30 local)', () => {
-  it('test precondition: the process runs in Asia/Shanghai', () => {
+  it('test precondition: the process runs in Asia/Singapore', () => {
     expect(new Date().getDate()).toBe(24);
     expect(new Date().getHours()).toBe(1);
   });

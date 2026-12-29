@@ -1,16 +1,17 @@
 /**
- * Unified AI provider adapter.
- * Routes text/image generation to Gemini, OpenAI, or Anthropic based on user settings.
+ * Unified moderated AI proxy client.
  *
- * Always-Gemini features (Live Tutor, TTS, Pronunciation) are NOT handled here —
- * those remain in geminiService.ts using getGeminiAI() directly.
+ * Security & Compliance Invariant:
+ * The browser NEVER calls Gemini or OpenAI directly. Every request — including
+ * optional session-only BYOK keys sent via the `X-BYOK-Key` header — routes
+ * strictly through LinguaLens's server-side fail-closed moderated proxy
+ * (`VITE_AI_PROXY_URL` or same-origin `/api/ai/*`).
  */
-import { GoogleGenAI } from '@google/genai';
 import { SettingsStore } from '../store/settingsStore';
-import { AIProvider } from '../types';
+import { AIProvider, RoleplayTurnReply } from '../types';
 
 export interface GenerateOptions {
-  /** Request JSON output. For Gemini also enforces schema; for others uses JSON mode + prompt. */
+  /** Request JSON output. For Gemini also enforces schema; for OpenAI uses JSON mode + prompt. */
   jsonMode?: boolean;
   /** Gemini-only: native responseSchema for strong type enforcement. */
   geminiSchema?: Record<string, unknown>;
@@ -23,183 +24,224 @@ export interface GenerateOptions {
   /** End-user input sent as a distinct user message/part. */
   userInput?: string;
   userInputLabel?: string;
+  /** Optional AbortSignal for user-initiated cancellation. */
+  signal?: AbortSignal;
 }
 
-function buildSystemPrompt(options: GenerateOptions): string | undefined {
-  const parts: string[] = [];
-  if (options.systemPrompt?.trim()) parts.push(options.systemPrompt.trim());
-  if (options.jsonMode) parts.push('You must always respond with valid JSON only. No markdown, no extra text.');
-  return parts.length > 0 ? parts.join('\n\n') : undefined;
+export interface RoleplayTurnRequest {
+  mode: 'live' | 'roleplay';
+  systemInstruction: string;
+  userMessage?: string;
+  imageBase64?: string;
+  imageMimeType?: string;
+  audioBase64?: string;
+  audioMimeType?: string;
+  history?: Array<{ role: 'user' | 'tutor'; text: string }>;
+  signal?: AbortSignal;
 }
 
-function buildUserText(prompt: string, options: GenerateOptions): string | undefined {
-  const parts: string[] = [];
-  if (prompt.trim()) parts.push(prompt.trim());
-  if (options.userInput !== undefined) {
-    const label = options.userInputLabel?.trim();
-    parts.push(label ? `${label}:\n${options.userInput}` : options.userInput);
+export interface PronunciationProxyRequest {
+  originalText: string;
+  audioBase64: string;
+  mimeType: string;
+  model: string;
+  signal?: AbortSignal;
+}
+
+function getProxyEndpoint(path: string): string {
+  const base = SettingsStore.getProxyBaseUrl();
+  return `${base}${path}`;
+}
+
+function ensureOnlineAndAuthorized(provider: AIProvider): { apiKey: string } {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('You are currently offline. Reconnect to use AI features.');
   }
-  return parts.length > 0 ? parts.join('\n\n') : undefined;
+  const apiKey = SettingsStore.getApiKeyForProvider(provider);
+  const hasProxy = SettingsStore.isProxyConfigured();
+  if (!hasProxy && !apiKey) {
+    throw new Error('NO_API_KEY');
+  }
+  return { apiKey };
+}
+
+async function postToProxy<T>(
+  path: string,
+  payload: Record<string, unknown>,
+  provider: AIProvider,
+  signal?: AbortSignal,
+): Promise<T> {
+  const { apiKey } = ensureOnlineAndAuthorized(provider);
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (apiKey) {
+    headers['X-BYOK-Key'] = apiKey;
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(getProxyEndpoint(path), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw err;
+    }
+    throw new Error('Could not reach the moderated AI gateway. Check your connection or gateway setup.');
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  let parsed: Record<string, unknown> | null = null;
+  if (contentType.includes('application/json')) {
+    try {
+      parsed = (await res.json()) as Record<string, unknown>;
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (!res.ok) {
+    const code = typeof parsed?.code === 'string' ? parsed.code : '';
+    const errMsg = typeof parsed?.error === 'string' ? parsed.error : '';
+
+    if (res.status === 401 || code === 'NO_API_KEY') {
+      throw new Error('NO_API_KEY');
+    }
+    if (res.status === 422 && code === 'MODERATION_BLOCKED') {
+      throw new Error('Request blocked by server safety moderation. Please rephrase your Mandarin learning prompt.');
+    }
+    if (res.status === 503 && code === 'MODERATION_UNAVAILABLE') {
+      throw new Error('AI safety moderation is temporarily unavailable. Please try again in a moment.');
+    }
+    if (res.status === 413 || code === 'PAYLOAD_TOO_LARGE') {
+      throw new Error('Input exceeds the gateway size limit (16KB text or 4MB media).');
+    }
+    if (res.status === 403) {
+      throw new Error(errMsg || 'Permission denied by the AI gateway.');
+    }
+    if (res.status === 404 || !parsed) {
+      throw new Error(
+        'Moderated AI gateway is not reachable at /api/ai. Deploy the LinguaLens Worker proxy or configure VITE_AI_PROXY_URL.',
+      );
+    }
+    throw new Error(errMsg || `AI gateway error (${res.status})`);
+  }
+
+  if (!parsed) {
+    throw new Error('Unexpected non-JSON response from AI gateway.');
+  }
+
+  return parsed as T;
 }
 
 export async function generateText(prompt: string, options: GenerateOptions = {}): Promise<string> {
   const provider = SettingsStore.getProvider();
-  const apiKey = SettingsStore.getApiKeyForProvider(provider);
-  if (!apiKey) throw new Error('NO_API_KEY');
   const model = SettingsStore.getModelForProvider(provider);
 
-  switch (provider) {
-    case 'openai':
-      return callOpenAI(prompt, apiKey, model, options);
-    case 'anthropic':
-      return callAnthropic(prompt, apiKey, model, options);
-    case 'gemini':
-    default:
-      return callGemini(prompt, apiKey, model, options);
+  const data = await postToProxy<{ text?: string }>(
+    '/api/ai/generate',
+    {
+      provider,
+      model,
+      prompt,
+      systemPrompt: options.systemPrompt,
+      userInput: options.userInput,
+      userInputLabel: options.userInputLabel,
+      jsonMode: options.jsonMode,
+      geminiSchema: options.geminiSchema,
+      imageBase64: options.imageBase64,
+      imageMimeType: options.imageMimeType,
+      temperature: options.temperature,
+    },
+    provider,
+    options.signal,
+  );
+
+  if (!data.text) {
+    throw new Error('No response from AI gateway');
   }
+  return data.text;
 }
 
-async function callGemini(
-  prompt: string,
-  apiKey: string,
-  model: string,
-  options: GenerateOptions,
-): Promise<string> {
-  // Direct REST API call (bypasses @google/genai SDK which had compatibility issues
-  // with iOS WKWebView under ES2017 target — see INSTALL_LOG 2026-05-10).
-  const userText = buildUserText(prompt, options);
-
-  const parts: Array<Record<string, unknown>> = [];
-  if (userText) parts.push({ text: userText });
-  if (options.imageBase64) {
-    parts.push({ inlineData: { mimeType: options.imageMimeType || 'image/jpeg', data: options.imageBase64 } });
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const body: Record<string, any> = {
-    contents: [{ role: 'user', parts: parts.length > 0 ? parts : [{ text: prompt }] }],
-  };
-
-  const systemPrompt = buildSystemPrompt(options);
-  if (systemPrompt) body.systemInstruction = { parts: [{ text: systemPrompt }] };
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const generationConfig: Record<string, any> = {};
-  if (options.jsonMode) generationConfig.responseMimeType = 'application/json';
-  if (options.geminiSchema) generationConfig.responseSchema = options.geminiSchema;
-  if (options.temperature !== undefined) generationConfig.temperature = options.temperature;
-  if (Object.keys(generationConfig).length > 0) body.generationConfig = generationConfig;
-
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-
-  if (!res.ok) {
-    const errBody = await res.text().catch(() => '');
-    let message = `Gemini API error ${res.status}`;
-    try {
-      const parsed = JSON.parse(errBody);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const m = (parsed as any)?.error?.message;
-      if (m) message = `Gemini: ${m}`;
-    } catch {
-      if (errBody) message = `Gemini ${res.status}: ${errBody.slice(0, 200)}`;
-    }
-    throw new Error(message);
-  }
-
-  const data = await res.json();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const text = (data as any)?.candidates?.[0]?.content?.parts
-    ?.map((p: { text?: string }) => p.text || '')
-    ?.join('') || '';
-  if (!text) throw new Error('No response from Gemini');
-  return text;
+export async function requestSpeechFromProxy(
+  text: string,
+  voice: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const data = await postToProxy<{ audioBase64?: string | null }>(
+    '/api/ai/tts',
+    { text, voice },
+    'gemini',
+    signal,
+  );
+  return data.audioBase64 ?? null;
 }
 
-async function callOpenAI(
-  prompt: string,
-  apiKey: string,
-  model: string,
-  options: GenerateOptions,
+export async function evaluatePronunciationViaProxy(
+  req: PronunciationProxyRequest,
 ): Promise<string> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const messages: any[] = [];
-  const systemPrompt = buildSystemPrompt(options);
-  if (systemPrompt) {
-    messages.push({ role: 'system', content: systemPrompt });
+  const data = await postToProxy<{ text?: string }>(
+    '/api/ai/pronunciation',
+    {
+      originalText: req.originalText,
+      audioBase64: req.audioBase64,
+      mimeType: req.mimeType,
+      model: req.model,
+    },
+    'gemini',
+    req.signal,
+  );
+  if (!data.text) {
+    throw new Error('No evaluation returned');
   }
-
-  const userText = buildUserText(prompt, options) || '';
-  if (options.imageBase64) {
-    const content = [];
-    if (userText) content.push({ type: 'text', text: userText });
-    content.push({
-      type: 'image_url',
-      image_url: {
-        url: `data:${options.imageMimeType || 'image/jpeg'};base64,${options.imageBase64}`,
-        detail: 'low',
-      },
-    });
-    messages.push({ role: 'user', content });
-  } else {
-    messages.push({ role: 'user', content: userText });
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const body: Record<string, any> = { model, messages };
-  if (options.jsonMode) body.response_format = { type: 'json_object' };
-  if (options.temperature !== undefined) body.temperature = options.temperature;
-
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    throw new Error((err as any)?.error?.message || `OpenAI API error ${res.status}`);
-  }
-
-  const data = await res.json();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (data as any).choices?.[0]?.message?.content ?? '';
+  return data.text;
 }
 
-async function callAnthropic(
-  _prompt: string,
-  _apiKey: string,
-  _model: string,
-  _options: GenerateOptions,
-): Promise<string> {
-  throw new Error('Anthropic direct browser access is disabled for security. Configure a server-side proxy or choose another provider.');
+export async function sendRoleplayTurnViaProxy(
+  req: RoleplayTurnRequest,
+): Promise<RoleplayTurnReply> {
+  const provider = req.audioBase64 ? 'gemini' : SettingsStore.getProvider();
+  const model = SettingsStore.getModelForProvider(provider);
+
+  const data = await postToProxy<{ turn?: RoleplayTurnReply }>(
+    '/api/ai/roleplay-turn',
+    {
+      mode: req.mode,
+      provider,
+      model,
+      systemInstruction: req.systemInstruction,
+      userMessage: req.userMessage,
+      imageBase64: req.imageBase64,
+      imageMimeType: req.imageMimeType,
+      audioBase64: req.audioBase64,
+      audioMimeType: req.audioMimeType,
+      history: req.history,
+    },
+    provider,
+    req.signal,
+  );
+
+  if (!data.turn) {
+    throw new Error('No tutor reply returned');
+  }
+  return data.turn;
 }
 
 /**
- * Test connectivity for any provider using a minimal request.
+ * Test connectivity for a provider through the moderated server gateway.
  */
 export async function testProviderConnection(provider: AIProvider): Promise<void> {
-  const apiKey = SettingsStore.getApiKeyForProvider(provider);
-  if (!apiKey) throw new Error('NO_API_KEY');
   const model = SettingsStore.getModelForProvider(provider);
-
-  switch (provider) {
-    case 'openai':
-      await callOpenAI('Say "ok" in one word.', apiKey, model, {});
-      break;
-    case 'anthropic':
-      await callAnthropic('', apiKey, model, {});
-      break;
-    case 'gemini':
-    default: {
-      const ai = new GoogleGenAI({ apiKey });
-      await ai.models.generateContent({ model, contents: 'Say "ok" in one word.' });
-      break;
-    }
-  }
+  await postToProxy<{ ok?: boolean }>(
+    '/api/ai/test',
+    { provider, model },
+    provider,
+  );
 }

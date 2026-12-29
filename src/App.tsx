@@ -1,6 +1,8 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Navigation, ActiveTab, PracticeSubTab, LearnSubTab } from './components/Navigation';
 import { Layout } from './components/Layout';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { OfflineBanner } from './components/OfflineBanner';
 import { QuestDashboard } from './features/quest/QuestDashboard';
 import { LearningStore } from './store/learningStore';
 import { Scenario } from './features/roleplay/scenarios';
@@ -219,9 +221,12 @@ export const App: React.FC = () => {
         />
 
         <main id="main-content" className="flex-1 min-w-0 md:ml-64 min-h-screen">
-          <div className={`md:hidden ${activeTab === 'practice' || activeTab === 'learn' ? 'pt-12' : 'pt-0'}`} />
+          <OfflineBanner />
+          <div className={`md:hidden ${activeTab === 'practice' || activeTab === 'learn' ? 'pt-14' : 'pt-0'}`} />
           <div className="pb-20 md:pb-0">
-            <Suspense fallback={<LazyFallback />}>{renderContent()}</Suspense>
+            <ErrorBoundary fallbackTitle="This learning module hit an unexpected error">
+              <Suspense fallback={<LazyFallback />}>{renderContent()}</Suspense>
+            </ErrorBoundary>
           </div>
         </main>
       </div>

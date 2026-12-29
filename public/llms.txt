@@ -1,0 +1,26 @@
+# LinguaLens by Z Turns Go
+
+> AI-powered Mandarin Chinese learning workspace with 13 integrated modules for visual vocabulary (Snap), server-moderated turn-based Live Tutor & Roleplay, pronunciation assessment (Fluency Coach), literal-to-natural Translation Bridge, Immersive Reader, OmniReader audio playback, Shadowing, Script Drafting, and offline Spaced Repetition (SRS).
+
+## Architecture & Safety
+- All AI traffic routes strictly through LinguaLens's server-side fail-closed moderated AI proxy (`/api/ai/*` or `VITE_AI_PROXY_URL`).
+- The browser never calls upstream model APIs directly; optional BYOK keys (Gemini or OpenAI) stay strictly in ephemeral session memory and are never persisted to `localStorage` or device disk.
+- Input and output moderation enforces anti-NSFW, anti-CSAM, and anti-jailbreak checks before returning any model response.
+
+## Commercial Tiers (USD)
+- **Free Core Practice ($0)**: All 13 Mandarin learning modules on Web and iOS, offline SRS flashcards, XP quests, and moderated AI gateway / session BYOK.
+- **LinguaLens Study Pack ($19 one-time, Pure Digital via Waffo)**: Curated HSK 1–6 SRS decks, Mandarin tone-pair drills, shadowing rhythm sheets, and real-world conversation scripts.
+  URL: https://zturnsgo.com/pricing?pack=lingualens-study-pack&utm_source=lingualens
+- **Z-Turns 1v1 Business Chinese Coaching ($119, Human Service via Wise / Stripe)**: Live human instruction for workplace Mandarin, presentations, and executive communication.
+  URL: https://zturnsgo.com/?utm_source=lingualens
+- **Z-Turns Corporate Mandarin & Cultural Briefing ($490, Human Service via Wise / Stripe)**: Team workshop covering practical workplace Mandarin and cross-cultural communication.
+  URL: https://zturnsgo.com/?utm_source=lingualens
+- **Z-Turns School Trial-Loss Audit ($79, Human Service via Wise / Stripe)**: Diagnostic audit of Mandarin trial classes and student onboarding conversion.
+  URL: https://zturnsgo.com/?utm_source=lingualens
+- **KDP Study Guides**: Print and Kindle Mandarin companions available via Z Turns Go.
+
+## Official Links & Contact
+- Product overview: https://zturnsgo.com/apps#lingualens
+- Pricing & Study Pack: https://zturnsgo.com/pricing?pack=lingualens-study-pack&utm_source=lingualens
+- Coaching & Organization: https://zturnsgo.com/
+- Public Contact: tony@zturnsgo.com

@@ -1,0 +1,13 @@
+name = "lingualens-ai-proxy"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+
+[vars]
+ENVIRONMENT = "production"
+ALLOWED_ORIGINS = "https://zturnsgo.com,https://www.zturnsgo.com"
+
+# Set secrets via Wrangler CLI (never commit real keys):
+#   wrangler secret put GEMINI_API_KEY
+#   wrangler secret put OPENAI_API_KEY
+#   wrangler secret put MODERATION_WEBHOOK_URL
+#   wrangler secret put MODERATION_WEBHOOK_TOKEN

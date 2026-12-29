@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Allow: /pricing.html
+Allow: /llms.txt
 Disallow: /api/
 
-# Sitemap: add once LinguaLens has its own public domain (lingualens.app belongs to another product).
+Sitemap: https://zturnsgo.com/sitemap.xml

@@ -1,11 +1,21 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Camera, X, Loader2, Volume2, Mic, BookmarkPlus, Upload, Aperture } from 'lucide-react';
+import { Camera, X, Loader2, Volume2, Mic, BookmarkPlus, Upload, Aperture, AlertTriangle, RotateCcw, XCircle } from 'lucide-react';
 import { SnapAnalysis, VocabCard } from '../../types';
 import { analyzeImage } from '../../services/geminiService';
 import { ToneVisualizer } from '../../components/ToneVisualizer';
 import { Button } from '../../components/ui/Button';
 import { playBrowserTTS } from '../../utils/audio';
 import { captureNativeCamera, pickFromGallery, isNativeCamera } from '../../services/camera';
+
+function isPermissionDeniedError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return (
+    err.name === 'NotAllowedError' ||
+    err.name === 'PermissionDeniedError' ||
+    err.name === 'SecurityError' ||
+    /permission|denied|not allowed/i.test(err.message)
+  );
+}
 
 interface SnapModeProps {
   onSnapComplete?: (detectedObject: string) => void;
@@ -22,18 +32,24 @@ export const SnapMode: React.FC<SnapModeProps> = ({ onSnapComplete, onAddVocab, 
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<SnapAnalysis | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cameraPermissionDenied, setCameraPermissionDenied] = useState(false);
+  const [practiceError, setPracticeError] = useState<string | null>(null);
   const [isPracticing, setIsPracticing] = useState(false);
   const [audioStream, setAudioStream] = useState<MediaStream | null>(null);
   const [vocabAdded, setVocabAdded] = useState(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (isNativeCamera) {
       // Native: open the system camera immediately when user enters Snap mode.
       void launchNativeCamera();
     } else {
-      startCamera();
+      void startCamera();
     }
-    return () => stopCamera();
+    return () => {
+      abortControllerRef.current?.abort();
+      stopCamera();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -54,6 +70,8 @@ export const SnapMode: React.FC<SnapModeProps> = ({ onSnapComplete, onAddVocab, 
   };
 
   const startCamera = async () => {
+    setCameraPermissionDenied(false);
+    setError(null);
     try {
       const ms = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
@@ -62,8 +80,13 @@ export const SnapMode: React.FC<SnapModeProps> = ({ onSnapComplete, onAddVocab, 
       if (videoRef.current) {
         videoRef.current.srcObject = ms;
       }
-    } catch {
-      setError('Unable to access camera. You can upload an image instead.');
+    } catch (err) {
+      if (isPermissionDeniedError(err)) {
+        setCameraPermissionDenied(true);
+        setError('Camera permission denied. Enable camera access in browser site settings and tap Retry Permission, or upload an image instead.');
+      } else {
+        setError('Unable to access camera. You can upload an image instead.');
+      }
     }
   };
 
@@ -146,52 +169,83 @@ export const SnapMode: React.FC<SnapModeProps> = ({ onSnapComplete, onAddVocab, 
   };
 
   const processImage = async (base64DataUrl: string) => {
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setLoading(true);
     setResult(null);
     setError(null);
+    setPracticeError(null);
     setVocabAdded(false);
     stopCamera();
     try {
       const base64Data = base64DataUrl.split(',')[1];
+      if (base64Data.length > 4 * 1024 * 1024) {
+        setError('Image exceeds the 4MB base64 gateway limit. Please choose a smaller photo.');
+        setLoading(false);
+        return;
+      }
       const mimeType = base64DataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
-      const data = await analyzeImage(base64Data, mimeType);
+      const data = await analyzeImage(base64Data, mimeType, controller.signal);
+      if (controller.signal.aborted) return;
       setResult(data);
       if (data.english && onSnapComplete) {
         onSnapComplete(data.english);
       }
     } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        setError('Image analysis canceled.');
+        return;
+      }
       const msg = err instanceof Error ? err.message : '';
       if (msg === 'NO_API_KEY') {
-        setError('API key required. Please configure your key in Settings.');
+        setError('AI gateway or session key required. Please configure it in Settings.');
         if (onNeedApiKey) onNeedApiKey();
       } else {
-        setError('Analysis failed. Please try again.');
+        setError(msg || 'Analysis failed. Please try again.');
       }
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setLoading(false);
     }
   };
 
+  const cancelAnalysis = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setLoading(false);
+  };
+
   const reset = () => {
+    abortControllerRef.current?.abort();
     setImagePreview(null);
     setResult(null);
     setError(null);
+    setPracticeError(null);
     setVocabAdded(false);
     stopPractice();
     if (isNativeCamera) {
       void launchNativeCamera();
     } else {
-      startCamera();
+      void startCamera();
     }
   };
 
   const startPractice = async () => {
+    setPracticeError(null);
     try {
       const ms = await navigator.mediaDevices.getUserMedia({ audio: true });
       setAudioStream(ms);
       setIsPracticing(true);
-    } catch {
-      console.error('Mic access denied');
+    } catch (err) {
+      if (isPermissionDeniedError(err)) {
+        setPracticeError('Microphone permission denied. Allow microphone access in browser settings to practice pronunciation.');
+      } else {
+        setPracticeError('Microphone unavailable. Check your audio input device and try again.');
+      }
     }
   };
 
@@ -299,12 +353,29 @@ export const SnapMode: React.FC<SnapModeProps> = ({ onSnapComplete, onAddVocab, 
         )}
 
         {error && !imagePreview && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 gap-3">
-            <Camera size={48} className="text-slate-600 mb-1" />
-            <p className="text-slate-400 mb-2 text-sm max-w-xs">{error}</p>
+          <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 gap-3">
+            {cameraPermissionDenied ? (
+              <AlertTriangle size={44} className="text-amber-400 mb-1" />
+            ) : (
+              <Camera size={48} className="text-slate-600 mb-1" />
+            )}
+            {cameraPermissionDenied && (
+              <p className="text-amber-300 font-semibold text-sm">Camera Permission Denied</p>
+            )}
+            <p className="text-slate-300 mb-2 text-sm max-w-xs">{error}</p>
             <div className="flex flex-col sm:flex-row gap-2 w-full max-w-sm">
+              {cameraPermissionDenied && !isNativeCamera && (
+                <button
+                  type="button"
+                  onClick={() => void startCamera()}
+                  className="flex-1 px-4 py-2.5 min-h-[44px] bg-amber-500 text-slate-950 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 hover:bg-amber-400 transition-colors"
+                >
+                  <RotateCcw size={16} /> Retry Permission
+                </button>
+              )}
               {isNativeCamera && (
                 <button
+                  type="button"
                   onClick={async () => {
                     try {
                       const { dataUrl } = await pickFromGallery();
@@ -316,14 +387,15 @@ export const SnapMode: React.FC<SnapModeProps> = ({ onSnapComplete, onAddVocab, 
                       // user cancelled
                     }
                   }}
-                  className="flex-1 px-4 py-2.5 bg-white text-slate-900 rounded-xl font-medium text-sm flex items-center justify-center gap-2 hover:bg-slate-100 transition-colors"
+                  className="flex-1 px-4 py-2.5 min-h-[44px] bg-white text-slate-900 rounded-xl font-medium text-sm flex items-center justify-center gap-2 hover:bg-slate-100 transition-colors"
                 >
                   <Aperture size={16} /> Choose from Photos
                 </button>
               )}
               <button
+                type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex-1 px-4 py-2.5 bg-white text-slate-900 rounded-xl font-medium text-sm flex items-center justify-center gap-2 hover:bg-slate-100 transition-colors"
+                className="flex-1 px-4 py-2.5 min-h-[44px] bg-white text-slate-900 rounded-xl font-medium text-sm flex items-center justify-center gap-2 hover:bg-slate-100 transition-colors"
               >
                 <Upload size={16} /> {isNativeCamera ? 'Upload File' : 'Upload Image'}
               </button>
@@ -346,16 +418,23 @@ export const SnapMode: React.FC<SnapModeProps> = ({ onSnapComplete, onAddVocab, 
         <div className="absolute inset-x-0 bottom-16 md:bottom-0 z-30 p-4 pointer-events-none">
           <div className="pointer-events-auto max-w-2xl mx-auto bg-white dark:bg-[#1E1E1E] rounded-2xl shadow-2xl p-5 border border-slate-100 dark:border-slate-800">
             {loading && (
-              <div className="flex flex-col items-center justify-center py-4 space-y-3">
+              <div className="flex flex-col items-center justify-center py-4 space-y-3" aria-busy="true">
                 <Loader2 className="animate-spin text-brand-600" size={32} />
-                <p className="text-slate-600 font-medium">Analyzing image...</p>
+                <p className="text-slate-600 dark:text-slate-300 font-medium">Analyzing image...</p>
+                <button
+                  type="button"
+                  onClick={cancelAnalysis}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-200 transition-colors"
+                >
+                  <XCircle size={14} /> Cancel
+                </button>
               </div>
             )}
 
             {error && imagePreview && !loading && (
-              <div className="text-center py-4">
+              <div role="alert" className="text-center py-4">
                 <p className="text-red-500 mb-4">{error}</p>
-                <button onClick={reset} className="px-6 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition-colors">
+                <button type="button" onClick={reset} className="px-6 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800 transition-colors">
                   Try Again
                 </button>
               </div>
@@ -453,6 +532,12 @@ export const SnapMode: React.FC<SnapModeProps> = ({ onSnapComplete, onAddVocab, 
                     </Button>
                   )}
                 </div>
+
+                {practiceError && (
+                  <p role="alert" className="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl px-3 py-2">
+                    {practiceError}
+                  </p>
+                )}
 
                 {isPracticing && (
                   <div className="bg-slate-900 rounded-lg p-2">

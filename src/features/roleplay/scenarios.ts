@@ -19,7 +19,7 @@ export const SCENARIOS: Scenario[] = [
     emoji: '☕',
     initialPrompt: 'Welcome to StarLuck Coffee! What can I get for you today?',
     systemInstruction:
-      'You are a barista at a cafe in Beijing. You are friendly and patient. The user is a customer trying to order coffee. Help them practice ordering drinks, specifying size, hot/iced, and food items. Speak in Chinese, but provide English hints if they struggle. Key phrases to practice: 我要 (I want), 一杯 (one cup), 热的/冰的 (hot/iced), 少糖 (less sugar).',
+      'You are a barista at a neighborhood specialty cafe. You are friendly and patient. The user is a customer trying to order coffee. Help them practice ordering drinks, specifying size, hot/iced, and food items. Speak in Chinese, but provide English hints if they struggle. Key phrases to practice: 我要 (I want), 一杯 (one cup), 热的/冰的 (hot/iced), 少糖 (less sugar).',
   },
   {
     id: 'taxi',
@@ -30,7 +30,7 @@ export const SCENARIOS: Scenario[] = [
     emoji: '🚕',
     initialPrompt: 'Hello! Where are you heading today?',
     systemInstruction:
-      'You are a taxi driver in Shanghai. You speak only Chinese. The user needs to tell you where to go. Ask clarifying questions about the route or specific drop-off point. Be polite but chatty. Key phrases: 去 (go to), 到 (arrive at), 多少钱 (how much), 停这里 (stop here).',
+      'You are a downtown airport taxi driver. You speak only Chinese. The user needs to tell you where to go. Ask clarifying questions about the route or specific drop-off point. Be polite but chatty. Key phrases: 去 (go to), 到 (arrive at), 多少钱 (how much), 停这里 (stop here).',
   },
   {
     id: 'restaurant',
@@ -52,7 +52,7 @@ export const SCENARIOS: Scenario[] = [
     emoji: '🛒',
     initialPrompt: 'Hello! Do you need a bag? That will be extra.',
     systemInstruction:
-      'You are a cashier at a Chinese supermarket. Help the user practice asking prices, understanding numbers, and payment methods (cash, WeChat Pay, Alipay). Speak in Chinese. Key phrases: 多少钱 (how much), 一共 (total), 支付宝/微信 (Alipay/WeChat), 要袋子吗 (need a bag?).',
+      'You are a cashier at an international Asian supermarket. Help the user practice asking prices, understanding numbers, and payment methods (cash, card or contactless mobile pay). Speak in Chinese. Key phrases: 多少钱 (how much), 一共 (total), 刷卡/手机支付 (card or contactless mobile pay), 要袋子吗 (need a bag?).',
   },
   {
     id: 'appointment',
@@ -72,7 +72,7 @@ export const SCENARIOS: Scenario[] = [
     difficulty: 'Intermediate',
     hskLevel: 'HSK 3',
     emoji: '🏥',
-    initialPrompt: 'Welcome to Beijing Hospital. What department do you need?',
+    initialPrompt: 'Welcome to City Community Clinic. What department do you need?',
     systemInstruction:
       'You are a hospital receptionist. Help the user practice describing where they feel unwell, body parts, and basic medical vocabulary. Be patient and helpful. Speak in Chinese. Key phrases: 哪里不舒服 (where does it hurt), 头疼 (headache), 发烧 (fever), 挂号 (register), 看医生 (see a doctor).',
   },

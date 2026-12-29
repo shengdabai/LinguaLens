@@ -9,32 +9,24 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
 });
 
-// Execute the real service with isolated SDK/storage doubles and no network API.
+// Execute the real service with isolated proxy/storage doubles and no network API.
 function service() {
   const requests = [];
   const feedback = { score: 90, feedback: 'Good', pronunciationTips: [], toneAnalysis: 'Clear' };
   const imports = {
-    '@google/genai': {
-      GoogleGenAI: class {
-        models = {
-          generateContent: async request => {
-            requests.push(request);
-            return { text: JSON.stringify(feedback) };
-          },
-        };
-      },
-      Type: { OBJECT: 'OBJECT', INTEGER: 'INTEGER', STRING: 'STRING', ARRAY: 'ARRAY' },
-      Modality: {},
-    },
     '../types': {},
-    '../config/constants': {},
     '../store/settingsStore': {
       SettingsStore: {
         getGeminiKey: () => 'test-placeholder',
         getModelForProvider: () => 'test-model',
       },
     },
-    './aiProvider': {},
+    './aiProvider': {
+      evaluatePronunciationViaProxy: async (request) => {
+        requests.push(request);
+        return JSON.stringify(feedback);
+      },
+    },
   };
   const context = {
     exports: {},
@@ -69,9 +61,10 @@ for (const [mimeType, expected] of [
     const blob = new Blob(['synthetic audio'], { type: mimeType });
     const result = await evaluatePronunciation('你好', blob);
     assert.equal(requests.length, 1);
-    const audio = requests[0].contents.parts[1].inlineData;
-    assert.equal(audio.mimeType, expected);
-    assert.equal(audio.data, Buffer.from('synthetic audio').toString('base64'));
+    assert.equal(requests[0].mimeType, expected);
+    assert.equal(requests[0].audioBase64, Buffer.from('synthetic audio').toString('base64'));
+    assert.equal(requests[0].originalText, '你好');
+    assert.equal(requests[0].model, 'test-model');
     assert.equal(JSON.stringify(result), JSON.stringify(feedback));
   });
 }

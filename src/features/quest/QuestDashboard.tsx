@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trophy, CheckCircle2, Circle, Star } from 'lucide-react';
+import { Trophy, CheckCircle2, Circle, Star, ExternalLink, Sparkles } from 'lucide-react';
 import { Quest } from '../../types';
 
 interface QuestDashboardProps {
@@ -105,6 +105,39 @@ export const QuestDashboard: React.FC<QuestDashboardProps> = ({ quests, xp, leve
               </div>
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* Non-intrusive value card */}
+      <div className="bg-white dark:bg-[#1E1E1E] rounded-2xl border border-slate-100 dark:border-slate-800 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <Sparkles size={16} className="text-brand-600 mt-0.5 shrink-0" />
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+              Accelerate Your Mandarin Routine
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Add curated HSK 1–6 decks &amp; tone drills with the $19 Study Pack, or book Z-Turns 1v1 Business Chinese ($119).
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <a
+            href="https://zturnsgo.com/pricing?pack=lingualens-study-pack&utm_source=lingualens"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 px-3 py-2 min-h-[40px] rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 transition-colors"
+          >
+            Study Pack ($19) <ExternalLink size={11} />
+          </a>
+          <a
+            href="https://zturnsgo.com/?utm_source=lingualens"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 px-3 py-2 min-h-[40px] rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+          >
+            1v1 Coaching <ExternalLink size={11} />
+          </a>
         </div>
       </div>
     </div>
